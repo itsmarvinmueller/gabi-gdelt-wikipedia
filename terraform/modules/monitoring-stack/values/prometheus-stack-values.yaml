@@ -1,0 +1,18 @@
+grafana:
+  enabled: true
+  adminPassword: "admin"
+
+dashboards:
+  enabled: false
+  namespace: ~
+  label: grafana_dashboard 
+  labelValue: "1"
+  annotations: {}
+  extraLabels: {}
+
+prometheus:
+  prometheusSpec:
+    podMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorNamespaceSelector: {}
+    serviceMonitorNamespaceSelector: {}

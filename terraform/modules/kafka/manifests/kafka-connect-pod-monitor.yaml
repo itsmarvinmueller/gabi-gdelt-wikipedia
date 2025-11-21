@@ -1,0 +1,20 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: kafka-connect-monitor
+  namespace: ${namespace}
+  labels:
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      strimzi.io/kind: KafkaConnect
+      strimzi.io/cluster: ${connect_name}
+  podTargetLabels:
+  - strimzi.io/cluster
+  - strimzi.io/kind
+  - strimzi.io/name
+  podMetricsEndpoints:
+  - path: /metrics
+    port: tcp-prometheus
+    interval: 10s

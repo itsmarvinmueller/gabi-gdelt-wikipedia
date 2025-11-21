@@ -1,0 +1,15 @@
+spark:
+  jobNamespaces:
+  - ${namespace}
+
+prometheus:
+  metrics:
+    enable: true
+    port: 8080
+    endpoint: /metrics
+  podMonitor:
+    create: true
+    labels:
+      release: monitoring
+    podMetricsEndpoint:
+      interval: 10s

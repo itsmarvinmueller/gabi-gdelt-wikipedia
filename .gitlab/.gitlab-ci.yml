@@ -1,0 +1,27 @@
+stages:
+  - build
+
+build-connect-image:
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  
+  variables:
+    DOCKER_DRIVER: overlay2
+    DOCKER_TLS_CERTDIR: ""
+    IMAGE_TAG: $CI_REGISTRY_IMAGE/sse-connect:latest
+
+  script:
+    - echo "Logging in Registry..."
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+
+    - echo "Building image from docker/kafka-connect-sse/Dockerfile ..."
+    - docker build -t $IMAGE_TAG -f docker/kafka-connect-sse/Dockerfile .
+
+    - echo "Pushing image..."
+    - docker push $IMAGE_TAG
+
+  rules:
+    - changes:
+        - docker/kafka-connect-sse/**/*
+        - .gitlab-ci.yml

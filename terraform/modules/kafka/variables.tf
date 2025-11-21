@@ -1,0 +1,19 @@
+variable "registry_username" {
+  description = "The username for the GitLab Docker registry."
+  type = string
+}
+
+variable "registry_token" {
+  description = "The token for the GitLab Docker registry."
+  type = string
+}
+
+variable "registry_base_url" {
+  description = "The base URL for the GitLab instance."
+  type = string
+}
+
+variable "sse_connect_image" {
+  description = "The image URL for the SSE Kafka Connect."
+  type = string
+}

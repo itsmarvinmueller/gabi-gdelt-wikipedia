@@ -1,0 +1,19 @@
+output "bootstrap_servers" {
+  description = "Internal Kafka Bootstrap Servers URL."
+  value = "kafka.${local.namespace}.svc.cluster.local:9092"
+}
+
+output "namespace" {
+  description = "The name of the created Kafka namespace."
+  value = local.namespace
+}
+
+output "cluster_name" {
+  description = "The name of the created Kafka cluster."
+  value = local.cluster_name
+}
+
+output "connect_name" {
+  description = "The name of the Kafka Connect instance."
+  value = local.connect_name
+}

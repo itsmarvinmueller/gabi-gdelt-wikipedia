@@ -1,0 +1,16 @@
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaConnector
+metadata:
+  name: wikimedia-sse-source
+  namespace: ${namespace}
+  labels:
+    strimzi.io/cluster: ${connect_name}
+spec:
+  class: com.github.cjmatta.kafka.connect.sse.ServerSentEventsSourceConnector
+  tasksMax: 1
+  config:
+    sse.uri: "https://stream.wikimedia.org/v2/stream/recentchange"
+    topic: ${topic_name}
+    key.converter: "org.apache.kafka.connect.storage.StringConverter"
+    value.converter: "org.apache.kafka.connect.json.JsonConverter"
+    value.converter.schemas.enable: "false"
