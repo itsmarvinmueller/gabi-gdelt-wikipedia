@@ -1,13 +1,16 @@
+variables:
+  DOCKER_VERSION: "29.0.2"
+
 stages:
   - build
 
 build-connect-image:
   stage: build
   
-  image: docker:4.52.0
+  image: docker:${DOCKER_VERSION}
   
   services:
-    - docker:4.52.0-dind
+    - docker:${DOCKER_VERSION}-dind
 
   tags:
     - dind
