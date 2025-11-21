@@ -24,4 +24,4 @@ build-connect-image:
   rules:
     - changes:
         - docker/kafka-connect-sse/**/*
-        - .gitlab-ci.yml
+        - .gitlab/.gitlab-ci.yml
