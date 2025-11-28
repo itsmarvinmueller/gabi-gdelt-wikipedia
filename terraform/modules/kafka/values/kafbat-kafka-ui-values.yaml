@@ -1,0 +1,16 @@
+yamlApplicationConfig:
+  kafka:
+    clusters:
+      - name: gabi-cluster
+        bootstrap-servers:  ${kafka_bootstrap_server}
+        kafka-connect:
+        - name: wikipedia-connect
+          address: ${connect_address}
+        metrics:
+          type: PROMETHEUS
+  auth:
+    type: disabled
+  management:
+    health:
+      ldap:
+        enabled: false

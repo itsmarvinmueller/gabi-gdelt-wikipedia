@@ -3,6 +3,8 @@ locals {
     cluster_name = "gabi-kafka-cluster"
     connect_name = "gabi-kafka-connect-cluster"
     registry_secret_name = "docker-registry-secret"
+    bootstrap_servers = "${local.cluster_name}-kafka-bootstrap.${local.namespace}.svc.cluster.local:9092"
+    connect_address = "${local.connect_name}-connect-api.${local.namespace}.svc.cluster.local:8083"
 }
 
 resource "kubernetes_namespace" "kafka-namespace" {
@@ -119,4 +121,18 @@ resource "kubectl_manifest" "kafka-connect" {
   depends_on = [kubectl_manifest.kafka-cluster]
 }
 
-
+resource "helm_release" "kafbat-ui" {
+  name = "kafbat-ui"
+  repository = "https://kafbat.github.io/helm-charts"
+  chart = "kafka-ui"
+  namespace = local.namespace
+  version = "1.5.3"
+  wait = true
+  values = [
+    templatefile("${path.module}/values/kafbat-kafka-ui-values.yaml", {
+      kafka_bootstrap_server = local.bootstrap_servers
+      connect_address = local.connect_address
+    })
+  ]
+  depends_on = [kubectl_manifest.kafka-connect]
+}

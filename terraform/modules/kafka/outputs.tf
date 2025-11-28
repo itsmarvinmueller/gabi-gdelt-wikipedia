@@ -1,6 +1,11 @@
 output "bootstrap_servers" {
   description = "Internal Kafka Bootstrap Servers URL."
-  value = "kafka.${local.namespace}.svc.cluster.local:9092"
+  value = local.bootstrap_servers
+}
+
+output "connect_address" {
+  description = "Kafka Connect REST API address."
+  value = local.connect_address
 }
 
 output "namespace" {
