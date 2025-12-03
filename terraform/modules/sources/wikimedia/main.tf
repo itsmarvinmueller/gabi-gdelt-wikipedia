@@ -15,6 +15,7 @@ resource "kubectl_manifest" "wikimedia_connector" {
     namespace = var.namespace
     connect_name = var.connect_name
     topic_name = local.wikimedia_topic
+    apicurio_registry_url = var.apicurio_registry_url
   })
   depends_on = [kubectl_manifest.wikimedia_topic]
 }

@@ -4,7 +4,7 @@ locals {
     connect_name = "gabi-kafka-connect-cluster"
     registry_secret_name = "docker-registry-secret"
     bootstrap_servers = "${local.cluster_name}-kafka-bootstrap.${local.namespace}.svc.cluster.local:9092"
-    connect_address = "${local.connect_name}-connect-api.${local.namespace}.svc.cluster.local:8083"
+    connect_address = "https://${local.connect_name}-connect-api.${local.namespace}.svc.cluster.local:8083"
 }
 
 resource "kubernetes_namespace" "kafka-namespace" {
@@ -132,6 +132,7 @@ resource "helm_release" "kafbat-ui" {
     templatefile("${path.module}/values/kafbat-kafka-ui-values.yaml", {
       kafka_bootstrap_server = local.bootstrap_servers
       connect_address = local.connect_address
+      schema_registry_url = var.schema_registry_url
     })
   ]
   depends_on = [kubectl_manifest.kafka-connect]

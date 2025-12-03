@@ -2,15 +2,25 @@ yamlApplicationConfig:
   kafka:
     clusters:
       - name: gabi-cluster
-        bootstrap-servers:  ${kafka_bootstrap_server}
+        bootstrap-servers: ${kafka_bootstrap_server}
         kafka-connect:
         - name: wikipedia-connect
           address: ${connect_address}
+        schemaRegistry: ${schema_registry_url}/apis/ccompat/v6
         metrics:
           type: PROMETHEUS
+          port: 9090
+          prometheus:
+            url: http://prometheus-operated.monitoring.svc.cluster.local:9090
   auth:
     type: disabled
   management:
     health:
       ldap:
         enabled: false
+  logging:
+    level:
+      root: INFO
+      io.kafbat.ui: DEBUG
+      reactor.netty.http.server.AccessLog: INFO
+      org.hibernate.validator: WARN

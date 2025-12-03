@@ -5,6 +5,7 @@ module "kafka" {
   registry_token = var.registry_token
   registry_base_url = var.registry_base_url
   sse_connect_image = var.sse_connect_image
+  schema_registry_url = module.schema-registry.registry_url
 }
 
 module "source-wikimedia" {
@@ -13,8 +14,9 @@ module "source-wikimedia" {
   namespace = module.kafka.namespace
   cluster_name = module.kafka.cluster_name
   connect_name = module.kafka.connect_name
+  apicurio_registry_url = module.schema-registry.registry_url
 
-  depends_on = [module.kafka]
+  depends_on = [module.kafka, module.schema-registry]
 }
 
 module "spark" {
@@ -32,4 +34,9 @@ module "spark-jobs" {
 
 module "monitoring-stack" {
   source = "./modules/monitoring-stack"
+}
+
+module "schema-registry" {
+  source = "./modules/schema-registry"
+  kafka_bootstrap_server = module.kafka.bootstrap_servers
 }

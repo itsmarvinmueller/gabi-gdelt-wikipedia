@@ -17,3 +17,8 @@ variable "sse_connect_image" {
   description = "The image URL for the SSE Kafka Connect."
   type = string
 }
+
+variable "schema_registry_url" {
+  description = "The URL for the schema registry."
+  type = string
+}

@@ -12,3 +12,8 @@ variable "connect_name" {
   description = "The name of the Kafka Connect cluster where the Wikimedia connector will be deployed."
 	type = string
 }
+
+variable "apicurio_registry_url" {
+  description = "The URL of the Apicurio Registry service."
+  type = string
+}

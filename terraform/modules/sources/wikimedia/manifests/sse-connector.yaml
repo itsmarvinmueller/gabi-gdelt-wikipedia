@@ -11,6 +11,13 @@ spec:
   config:
     sse.uri: "https://stream.wikimedia.org/v2/stream/recentchange"
     topic: ${topic_name}
-    key.converter: "org.apache.kafka.connect.storage.StringConverter"
-    value.converter: "org.apache.kafka.connect.json.JsonConverter"
-    value.converter.schemas.enable: "false"
+    key.converter: "io.apicurio.registry.utils.converter.AvroConverter"
+    key.converter.apicurio.registry.url: "${apicurio_registry_url}"
+    key.converter.apicurio.registry.auto-register: "true"
+    key.converter.apicurio.registry.find-latest: "true"
+    value.converter: "io.apicurio.registry.utils.converter.AvroConverter"
+    value.converter.apicurio.registry.url: "${apicurio_registry_url}"
+    value.converter.apicurio.registry.auto-register: "true"
+    value.converter.apicurio.registry.find-latest: "true"
+    value.converter.schemas.enable: "true"
+    schema.name.adjustment.mode: "avro"
