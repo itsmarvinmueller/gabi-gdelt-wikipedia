@@ -1,6 +1,12 @@
 grafana:
   enabled: true
   adminPassword: "admin"
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      url: http://loki:3100 
+      access: proxy
+      isDefault: false
 
 dashboards:
   enabled: false

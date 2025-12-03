@@ -40,3 +40,9 @@ module "schema-registry" {
   source = "./modules/schema-registry"
   kafka_bootstrap_server = module.kafka.bootstrap_servers
 }
+
+module "logging-stack" {
+  source = "./modules/logging-stack"
+  namespace = module.monitoring-stack.namespace
+  depends_on = [module.monitoring-stack]
+}

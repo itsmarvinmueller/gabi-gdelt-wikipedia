@@ -1,0 +1,28 @@
+loki:
+  enabled: true
+  isDefault: false
+  
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: 'filesystem'
+  
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+promtail:
+  enabled: true
+  config:
+    lokiAddress: http://loki:3100/loki/api/v1/push
+
+grafana:
+  enabled: false
+prometheus:
+  enabled: false
+alertmanager:
+  enabled: false
