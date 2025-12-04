@@ -16,9 +16,17 @@
 ## Configuration 
 For the configuration of the SSE Kafka Connector please refere to this repo: https://github.com/cjmatta/kafka-connect-sse.
 
+## Workaround for `java.io.FileNotFoundException` in Spark Operator
+See [this](https://github.com/kubeflow/spark-operator/issues/1132#issuecomment-2688276488) workaround from a pull request in the official spark operator repository for the error `java.io.FileNotFoundException` when working with dependencys in `SparkApplications`.
+
+## Usful Commands for the Deployment
+To start a minikube cluster with enough ressources use the following command:
+```
+minikube start --cpus 4 --memory 8192 --disk-size 40g --driver=hyperv
+```
+To stop the cluster use `minikube stop` and to destroy the cluster use `minikube destroy`.
 
 ## TODO
 - Fix Monitoring Dashboards
-- Create Schema Repo for Kafka Topic (optional)
 - Clean Up
 

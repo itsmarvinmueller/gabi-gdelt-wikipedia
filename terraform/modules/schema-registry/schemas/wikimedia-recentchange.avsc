@@ -1,0 +1,58 @@
+{
+  "type": "record",
+  "name": "RecentChange",
+  "namespace": "org.mediawiki",
+  "fields": [
+    {
+      "name": "meta",
+      "type": {
+        "type": "record",
+        "name": "Meta",
+        "fields": [
+          {"name": "id", "type": "string"},
+          {"name": "dt", "type": "string"},
+          {"name": "stream", "type": "string"},
+          {"name": "domain", "type": ["null", "string"], "default": null},
+          {"name": "uri", "type": ["null", "string"], "default": null},
+          {"name": "request_id", "type": ["null", "string"], "default": null}
+        ]
+      }
+    },
+    {"name": "id", "type": ["null", "long"], "default": null},
+    {"name": "type", "type": ["null", "string"], "default": null},
+    {"name": "title", "type": ["null", "string"], "default": null},
+    {"name": "namespace", "type": ["null", "int"], "default": null},
+    {"name": "user", "type": ["null", "string"], "default": null},
+    {"name": "bot", "type": ["null", "boolean"], "default": null},
+    {"name": "minor", "type": ["null", "boolean"], "default": null},
+    {"name": "comment", "type": ["null", "string"], "default": null},
+    {"name": "timestamp", "type": ["null", "long"], "default": null},
+    {"name": "server_name", "type": ["null", "string"], "default": null},
+    {"name": "server_url", "type": ["null", "string"], "default": null},
+    {"name": "wiki", "type": ["null", "string"], "default": null},
+    {
+      "name": "length",
+      "type": ["null", {
+        "type": "record",
+        "name": "Length",
+        "fields": [
+          {"name": "old", "type": ["null", "int"], "default": null},
+          {"name": "new", "type": ["null", "int"], "default": null}
+        ]
+      }],
+      "default": null
+    },
+    {
+      "name": "revision",
+      "type": ["null", {
+        "type": "record",
+        "name": "Revision",
+        "fields": [
+          {"name": "old", "type": ["null", "long"], "default": null},
+          {"name": "new", "type": ["null", "long"], "default": null}
+        ]
+      }],
+      "default": null
+    }
+  ]
+}

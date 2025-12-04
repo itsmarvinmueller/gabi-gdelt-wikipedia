@@ -2,6 +2,11 @@ spark:
   jobNamespaces:
   - ${namespace}
 
+controller:
+  env:
+  - name: SPARK_SUBMIT_OPTS
+    value: "-Divy.cache.dir=/tmp/ivy2/cache -Divy.home=/tmp/ivy2"
+
 prometheus:
   metrics:
     enable: true

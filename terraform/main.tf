@@ -29,7 +29,12 @@ module "spark-jobs" {
   source = "./modules/analytics"
 
   namespace = module.spark.namespace
-  depends_on = [module.spark]
+  kafka_bootstrap_server = module.kafka.bootstrap_servers
+  wikimedia_topic_raw = module.source-wikimedia.topic_name_raw
+  wikimedia_topic_clean = module.source-wikimedia.topic_name
+  schema_registry_url = module.schema-registry.registry_url
+  wikimedia_schema_artifact_id = module.schema-registry.wikimedia_schema_artifact_id
+  depends_on = [module.spark, module.kafka, module.source-wikimedia, module.schema-registry]
 }
 
 module "monitoring-stack" {

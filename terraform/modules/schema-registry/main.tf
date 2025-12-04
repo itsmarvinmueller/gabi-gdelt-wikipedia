@@ -1,5 +1,7 @@
 locals {
     namespace = "schema-registry"
+    registry_url = "http://apicurio-registry-service.${local.namespace}.svc.cluster.local:8080"
+    wikimedia_schema_artifact_id = "wikimedia.recentchange"
 }
 
 resource "kubernetes_namespace" "schema-registry-namespace" {
@@ -110,4 +112,56 @@ resource "kubernetes_deployment" "apicurio" {
       }
     }
   }
+}
+
+resource "kubernetes_config_map" "wikimedia-schema" {
+  metadata {
+    name      = "wikimedia-avro-schema"
+    namespace = local.namespace
+  }
+
+  data = {
+    "wikimedia.avsc" = file("${path.module}/schemas/wikimedia-recentchange.avsc")
+  }
+  depends_on = [kubernetes_service.apicurio, kubernetes_deployment.apicurio]
+}
+
+resource "kubernetes_job" "register-wikimedia-schema" {
+  metadata {
+    name      = "wikimedia-schema-registrar-job"
+    namespace = local.namespace
+  }
+
+  spec {
+    template {
+      metadata {}
+      spec {
+        restart_policy = "OnFailure"
+
+        container {
+          name  = "curl-client"
+          image = "curlimages/curl"
+
+          command = ["/bin/sh", "-c"]
+          args = [
+            "curl -v -X POST -H 'Content-Type: application/json' -H 'X-Registry-ArtifactId: ${local.wikimedia_schema_artifact_id}' -H 'X-Registry-ArtifactType: AVRO' --data @/data/wikimedia.avsc '${local.registry_url}/apis/registry/v2/groups/default/artifacts?ifExists=RETURN_OR_UPDATE'"
+          ]
+
+          volume_mount {
+            name       = "schema-vol"
+            mount_path = "/data"
+          }
+        }
+
+        volume {
+          name = "schema-vol"
+          config_map {
+            name = kubernetes_config_map.wikimedia-schema.metadata[0].name
+          }
+        }
+      }
+    }
+    ttl_seconds_after_finished = 300
+  }
+  depends_on = [kubernetes_service.apicurio, kubernetes_deployment.apicurio]
 }

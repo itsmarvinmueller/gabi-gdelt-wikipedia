@@ -2,3 +2,28 @@ variable "namespace" {
     description = "The Kubernetes namespace to deploy the analytics jobs into."
     type = string
 }
+
+variable "kafka_bootstrap_server" {
+    description = "The Kafka bootstrap server address."
+    type = string
+}
+
+variable "schema_registry_url" {
+    description = "The URL of the schema registry."
+    type = string
+}
+
+variable "wikimedia_topic_raw" {
+  description = "The Kafka topic for raw Wikimedia data."
+  type = string
+}
+
+variable "wikimedia_topic_clean" {
+  description = "The Kafka topic for cleaned Wikimedia data."
+  type = string
+}
+
+variable "wikimedia_schema_artifact_id" {
+  description = "The schema artifact ID for Wikimedia data."
+  type = string
+}
