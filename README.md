@@ -25,6 +25,16 @@ To start a minikube cluster with enough ressources use the following command:
 minikube start --cpus 4 --memory 8192 --disk-size 40g --driver=hyperv
 ```
 To stop the cluster use `minikube stop` and to destroy the cluster use `minikube destroy`.
+This project uses Terraform to deploy the cluster ressources. First the providers and project need to be initilized via `terraform init`. After that you can use `terraform apply` to deploy the ressources. To destroy the ressources later on use `terraform destroy`.
+
+## User Interfaces
+To access the included user interface from the services we need port forwarding. The following list is a collection of the `kubectl` commands to port forward the intended service:
+- Kafbat: `kubectl port-forward svc/kafbat-ui-kafka-ui 8080:80 -n kafka`
+- Grafana: `kubectl port-forward svc/prometheus-stack-grafana 3000:80 -n monitoring`
+- Prometheus: `kubectl port-forward svc/prometheus-stack-kube-prom-prometheus 9090:9090 -n monitoring`
+- Apicurio: `kubectl port-forward svc/apicurio-registry-service 8081:8080 -n schema-registry`
+- Spark: `kubectl port-forward pod/wikimedia-etl-job-driver 4040:4040 -n spark`
+For the spark user interface it is important that in this case we port forward the driver pods (here f.e. the etl job for the wikimedia data). So the spark job needs to be running in order to view their user interface.
 
 ## TODO
 - Fix Monitoring Dashboards
