@@ -36,7 +36,9 @@ To access the included user interface from the services we need port forwarding.
 - Spark: `kubectl port-forward pod/wikimedia-etl-job-driver 4040:4040 -n spark`
 For the spark user interface it is important that in this case we port forward the driver pods (here f.e. the etl job for the wikimedia data). So the spark job needs to be running in order to view their user interface.
 
+## AI Declaration
+This project uses Google Gemini 3 and/or other ai models for code generation and documentation assistance.
+
 ## TODO
 - Fix Monitoring Dashboards
 - Clean Up
-
