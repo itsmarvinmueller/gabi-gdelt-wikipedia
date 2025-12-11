@@ -19,6 +19,19 @@ module "source-wikimedia" {
   depends_on = [module.kafka, module.schema-registry]
 }
 
+module "source-gdelt" {
+  source = "./modules/sources/gdelt"
+
+  namespace = module.kafka.namespace
+  kafka_bootstrap_servers = module.kafka.bootstrap_servers
+  cluster_name = module.kafka.cluster_name
+  apicurio_registry_url = module.schema-registry.registry_url
+  export_schema_artifact_id = module.schema-registry.gdelt_export_schema_artifact_id
+  mentions_schema_artifact_id = module.schema-registry.gdelt_mentions_schema_artifact_id
+
+  depends_on = [module.kafka, module.schema-registry]
+}
+
 module "spark" {
   source = "./modules/spark"
 
@@ -34,7 +47,7 @@ module "spark-jobs" {
   wikimedia_topic_clean = module.source-wikimedia.topic_name
   schema_registry_url = module.schema-registry.registry_url
   wikimedia_schema_artifact_id = module.schema-registry.wikimedia_schema_artifact_id
-  depends_on = [module.spark, module.kafka, module.source-wikimedia, module.schema-registry]
+  depends_on = [module.spark, module.kafka, module.source-wikimedia, module.source-gdelt, module.schema-registry]
 }
 
 module "monitoring-stack" {

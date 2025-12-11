@@ -1,0 +1,23 @@
+{
+  "type": "record",
+  "name": "GdeltMention",
+  "namespace": "org.gdeltproject",
+  "fields": [
+    {"name": "GlobalEventID", "type": "int"},
+    {"name": "EventTimeDate", "type": "long"},
+    {"name": "MentionTimeDate", "type": "long"},
+    {"name": "MentionType", "type": "int"},
+    {"name": "MentionSourceName", "type": "string"},
+    {"name": "MentionIdentifier", "type": "string"},
+    {"name": "SentenceID", "type": "int"},
+    {"name": "Actor1CharOffset", "type": ["null", "int"]},
+    {"name": "Actor2CharOffset", "type": ["null", "int"]},
+    {"name": "ActionCharOffset", "type": "int"},
+    {"name": "InRawText", "type": "int"},
+    {"name": "Confidence", "type": "int"},
+    {"name": "MentionDocLen", "type": "int"},
+    {"name": "MentionDocTone", "type": "int"},
+    {"name": "MentionDocTranslationInfo", "type": ["null", "string"]},
+    {"name": "Extras", "type": ["null", "string"]}
+  ]
+}

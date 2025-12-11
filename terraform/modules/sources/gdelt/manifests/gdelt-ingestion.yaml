@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gdelt-${type}-ingestion
+  namespace: ${namespace}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gdelt-${type}-ingestion
+  template:
+    metadata:
+      labels:
+        app: gdelt-${type}-ingestion
+    spec:
+      containers:
+        - name: ingest-${type}
+          image: python:3.9-slim
+          
+          command: ["/bin/sh", "-c"]
+          args: ["pip install -r /app/requirements.txt && python -u /app/ingest.py"]
+          
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: ${kafka_bootstrap_servers}
+            - name: SCHEMA_REGISTRY_URL
+              value: ${apicurio_registry_url}
+            - name: GDELT_FEED_TYPE
+              value: ${type}
+            - name: TOPIC_NAME
+              value: ${topic_name}
+            - name: SCHEMA_ARTIFACT_ID
+              value: ${schema_artifact_id}
+          
+          volumeMounts:
+            - name: script-vol
+              mountPath: /app
+            - name: data-vol
+              mountPath: /data
+
+      volumes:
+        - name: script-vol
+          configMap:
+            name: ${config_map_name}
+        - name: data-vol
+          emptyDir: {}
