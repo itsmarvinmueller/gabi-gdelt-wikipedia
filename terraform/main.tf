@@ -64,3 +64,7 @@ module "logging-stack" {
   namespace = module.monitoring-stack.namespace
   depends_on = [module.monitoring-stack]
 }
+
+module "vectordb" {
+  source    = "./modules/vectordb-qdrant"
+}
