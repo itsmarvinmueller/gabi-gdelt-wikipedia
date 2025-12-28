@@ -36,6 +36,13 @@ To access the included user interface from the services we need port forwarding.
 - Spark: `kubectl port-forward pod/wikimedia-etl-job-driver 4040:4040 -n spark`
 For the spark user interface it is important that in this case we port forward the driver pods (here f.e. the etl job for the wikimedia data). So the spark job needs to be running in order to view their user interface.
 
+## Terraform Variables
+Create a new file (`terraform.tfvars`) in the top level terraform folder and create key-value-pairs for the following keys:
+- `registry_base_url`: For this project the variable is set to the HAW Hamburg GitLab instance (`git.haw-hamburg.de`).
+- `registry_username`: The username for the deploy token in the git repository (Repository Settings > Repository > Deploy Token).
+- `registry_token`: The value of the token that is generated in the creation of the token.
+- `sse_connect_image`: URL for the sse-connect image stored in the GitLab registry.
+
 ## AI Declaration
 This project uses Google Gemini 3 and/or other ai models for code generation and documentation assistance.
 
