@@ -39,7 +39,7 @@ For the spark user interface it is important that in this case we port forward t
 ## Terraform Variables
 Create a new file (`terraform.tfvars`) in the top level terraform folder and create key-value-pairs for the following keys:
 - `registry_base_url`: For this project the variable is set to the HAW Hamburg GitLab instance (`git.haw-hamburg.de`).
-- `registry_username`: The username for the deploy token in the git repository (Repository Settings > Repository > Deploy Token).
+- `registry_username`: The username for the deploy token in the git repository (Repository Settings > Repository > Deploy Token) with at least `read_registry` permissions.
 - `registry_token`: The value of the token that is generated in the creation of the token.
 - `sse_connect_image`: URL for the sse-connect image stored in the GitLab registry.
 
