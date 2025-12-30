@@ -2,8 +2,8 @@ import json
 import sys
 import urllib.request
 from pyspark.sql import SparkSession
-from pyspark.sql.functions import col, from_json, to_json, expr, struct, current_timestamp
-from pyspark.sql.avro.functions import from_avro
+from pyspark.sql.functions import col, from_json, to_json, expr, struct, current_timestamp, lit, concat, unbase64
+from pyspark.sql.avro.functions import from_avro, to_avro
 from pyspark.sql.types import StructType, StructField, StringType, BooleanType, LongType, IntegerType
 
 KAFKA_BOOTSTRAP = "${bootstrap_server}"
@@ -14,6 +14,19 @@ TOPIC_OUT       = "${wikimedia_topic_clean}"
 
 ID_ENVELOPE     = "${wikimedia_topic_raw}-value"
 ID_CONTENT      = "${wikimedia_schema_artifact_id}" 
+
+def get_schema_global_id(artifact_id):
+    url = f"{REGISTRY_URL}/groups/default/artifacts/{artifact_id}/meta"
+    try:
+        with urllib.request.urlopen(url) as response:
+             meta = json.loads(response.read().decode('utf-8'))
+             return int(meta.get("globalId", meta.get("contentId", 0)))
+    except Exception as e:
+        print(f"❌ Error at getting global id for {artifact_id}: {e}")
+        sys.exit(1)
+
+schema_global_id = get_schema_global_id(ID_CONTENT)
+header_bytes = bytearray([0]) + int(schema_global_id).to_bytes(4, byteorder='big')
 
 def get_schema_json(artifact_id):
     url = f"{REGISTRY_URL}/groups/default/artifacts/{artifact_id}"
@@ -72,18 +85,21 @@ decoded_envelope = raw_stream.select(
 )
 
 parsed_df = decoded_envelope.select(
-    from_json(col("envelope.data"), content_schema_spark).alias("wiki")
+    from_json(col("envelope.data"), content_schema_spark).alias("wiki_data")
 )
 
-clean_df = parsed_df.select(
-    col("wiki.*"),
-    (col("wiki.length.new") - col("wiki.length.old")).alias("diff_bytes"),
-    current_timestamp().alias("processed_at")
-)
+#clean_df = parsed_df.select(
+#    col("wiki_data.*"),
+#    (col("wiki_data.length.new") - col("wiki_data.length.old")).alias("diff_bytes"),
+#    current_timestamp().alias("processed_at")
+#)
 
-kafka_output = clean_df.select(
-    col("wiki").alias("key"),
-    to_json(struct("*")).alias("value")
+kafka_output = parsed_df.select(
+    col("wiki_data.meta.id").alias("key"),
+    concat(
+        lit(header_bytes),
+        to_avro(col("wiki_data"), content_schema_str) 
+    ).alias("value")
 )
 
 query = kafka_output.writeStream \
