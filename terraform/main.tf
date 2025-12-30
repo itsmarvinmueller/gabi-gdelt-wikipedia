@@ -36,6 +36,7 @@ module "spark" {
   source = "./modules/spark"
 
   kafka_bootstrap_servers = module.kafka.bootstrap_servers
+  depends_on = [module.monitoring-stack]
 }
 
 module "spark-jobs" {
@@ -68,3 +69,13 @@ module "logging-stack" {
 module "vectordb" {
   source    = "./modules/vectordb-qdrant"
 }
+
+module "embedder" {
+  source = "./modules/embedder"
+  kafka_bootstrap_servers = module.kafka.bootstrap_servers
+  schema_registry_url = module.schema-registry.registry_url
+  qdrant_url = module.vectordb.qdrant_url
+  wikimedia_topic_name = module.source-wikimedia.topic_name
+  gdelt_exports_topic_name = module.source-gdelt.export_topic_name
+  depends_on = [module.kafka, module.schema-registry, module.vectordb, module.source-gdelt, module.source-wikimedia]
+} 

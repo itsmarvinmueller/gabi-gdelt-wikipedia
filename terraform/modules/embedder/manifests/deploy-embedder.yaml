@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: embedder-service
+  namespace: ${namespace}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: embedder-service
+  template:
+    metadata:
+      labels:
+        app: embedder-service
+    spec:
+      containers:
+        - name: embedder
+          image: python:3.9-slim
+          command: ["/bin/sh", "-c"]
+          args: ["pip install -r /app/requirements.txt && python -u /app/embedder.py"]
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: "${kafka_bootstrap_servers}"
+            - name: SCHEMA_REGISTRY_COMPAT
+              value: "${schema_registry_url}/apis/ccompat/v6"
+            - name: QDRANT_URL
+              value: "${qdrant_url}"
+            - name: TRANSFORMERS_CACHE
+              value: "/data/cache"
+            - name: WIKIMEDIA_TOPIC
+              value: "${wikimedia_topic_name}"
+            - name: GDELT_TOPIC
+              value: "${gdelt_exports_topic_name}"
+            - name: MATCHES_TOPIC
+              value: "${matches_topic_name}"
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+          volumeMounts:
+            - name: code 
+              mountPath: /app
+            - name: data 
+              mountPath: /data
+      volumes:
+        - name: code
+          configMap: { name: embedder-code }
+        - name: data 
+          emptyDir: {} 
