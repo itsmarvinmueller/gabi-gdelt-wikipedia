@@ -77,5 +77,6 @@ module "embedder" {
   qdrant_url = module.vectordb.qdrant_url
   wikimedia_topic_name = module.source-wikimedia.topic_name
   gdelt_exports_topic_name = module.source-gdelt.export_topic_name
+  cluster_name = module.kafka.cluster_name
   depends_on = [module.kafka, module.schema-registry, module.vectordb, module.source-gdelt, module.source-wikimedia]
 } 

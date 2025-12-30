@@ -3,6 +3,11 @@ variable "kafka_bootstrap_servers" {
   type = string
 }
 
+variable "cluster_name" {
+  description = "The name of the Kafka cluster where the matches topic will be created."
+  type = string
+}
+
 variable "schema_registry_url" {
   description = "The URL for the Schema Registry service."
   type = string

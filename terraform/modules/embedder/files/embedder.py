@@ -7,7 +7,7 @@ from confluent_kafka.schema_registry import SchemaRegistryClient
 from confluent_kafka.schema_registry.avro import AvroDeserializer
 from confluent_kafka.serialization import SerializationContext, MessageField
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue
+from qdrant_client.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue, QueryRequest
 from sentence_transformers import SentenceTransformer
 
 KAFKA_BROKER = os.getenv("KAFKA_BOOTSTRAP")
@@ -19,6 +19,8 @@ TOPIC_GDELT = os.getenv("GDELT_TOPIC")
 TOPIC_MATCHES = os.getenv("MATCHES_TOPIC")
 
 MATCH_THRESHOLD = 0.75
+BATCH_SIZE = 500
+BATCH_TIMEOUT = 1
 
 CAMEO_EVENTS = {
     "01": "MAKE PUBLIC STATEMENT",
@@ -361,14 +363,26 @@ consumer = Consumer({
     'bootstrap.servers': KAFKA_BROKER,
     'group.id': 'qdrant-embedder',
     'auto.offset.reset': 'earliest',
-    'enable.auto.commit': True
+    'enable.auto.commit': True,
+    'fetch.min.bytes': 1048576,
+    'fetch.wait.max.ms': 50,
+    'queued.min.messages': 100000,
+    'session.timeout.ms': 45000,
 })
 consumer.subscribe([TOPIC_WIKI, TOPIC_GDELT])
 
-print(f"Connected to Broker: {KAFKA_BROKER}")
+print(f"Connected consumer to Broker: {KAFKA_BROKER}")
 print(f"Subscribed to Topics: {[TOPIC_WIKI, TOPIC_GDELT]}")
 
-producer = Producer({'bootstrap.servers': KAFKA_BROKER})
+producer = Producer({
+    'bootstrap.servers': KAFKA_BROKER,
+    'compression.type': 'lz4',
+    'linger.ms': 10,
+    'batch.num.messages': 10000,
+    'queue.buffering.max.messages': 200000,
+})
+
+print(f"Connected producer to Broker: {KAFKA_BROKER}")
 
 deserializers = {}
 def get_deserializer(topic):
@@ -380,117 +394,118 @@ def get_deserializer(topic):
 
 def delivery_report(err, msg):
     if err is not None:
-        print(f"Match Delivery failed: {err}")
+        print(f"Delivery for {msg} failed: {err}")
 
-print("🚀 Starting Embedding Loop...")
+print("Starting Embedding Loop...")
 
 while True:
-    msg = consumer.poll(1.0)
+    messages = consumer.consume(num_messages=BATCH_SIZE, timeout=BATCH_TIMEOUT)
 
-    if msg is None: 
-        print("...waiting for messages...")
-        continue
-    if msg.error():
-        print(f"Kafka Error: {msg.error()}")
-        continue
+    if messages is None: 
+            print("Waiting for messages...")
+            continue
 
-    try:
-        topic = msg.topic()
-        deserializer = get_deserializer(topic)
-        data = deserializer(msg.value(), SerializationContext(topic, MessageField.VALUE))
-        
-        text_to_embed = ""
-        meta_payload = {"source": topic, "timestamp": str(time.time())}
-        current_source_type = ""
+    valid_data_list = []
 
-        if topic == TOPIC_WIKI:
-            current_source_type = "wiki"
-            title = data.get('title', '')
-            comment = data.get('comment', '')
-            text_to_embed = f"{title}. {comment}"
-            meta_payload["url"] = data.get('meta', {}).get('uri')
-            meta_payload["user"] = data.get('user')
-            meta_payload["id"] = data.get('id')
-
-        elif topic == TOPIC_GDELT:
-            current_source_type = "gdelt"
-            actor1 = data.get('Actor1Name', '')
-            actor2 = data.get('Actor2Name', '')
-            event_code = data.get('EventCode')
+    for msg in messages:
+        try:
+            topic = msg.topic()
+            deserializer = get_deserializer(topic)
+            data = deserializer(msg.value(), SerializationContext(topic, MessageField.VALUE))
             
-            text_to_embed = f"{actor1 if actor1 != None else 'Someone'} does {CAMEO_EVENTS.get(event_code)} to {actor2 if actor2 != None else 'someone'}."
-            if data.get('ActionGeo_FullName'):
-                text_to_embed += f" The event took place in {data.get('ActionGeo_FullName')}."
-            if data.get('Actor1Geo_FullName'):
-                text_to_embed += f" {actor1 if actor1 != None else 'Someone'} was located in {data.get('Actor1Geo_FullName')} at the time of the event."
-            if data.get('Actor2Geo_FullName'):
-                text_to_embed += f" {actor2 if actor2 != None else 'Someone'} was located in {data.get('Actor2Geo_FullName')} at the time of the event."
+            text_to_embed = ""
+            meta_payload = {"source": topic, "timestamp": str(time.time())}
+            current_source_type = ""
+
+            if topic == TOPIC_WIKI:
+                current_source_type = "wiki"
+                title = data.get('title', '')
+                comment = data.get('comment', '')
+                text_to_embed = f"{title}. {comment}"
+                meta_payload["url"] = data.get('meta', {}).get('uri')
+                meta_payload["user"] = data.get('user')
+                meta_payload["id"] = data.get('id')
+
+            elif topic == TOPIC_GDELT:
+                current_source_type = "gdelt"
+                actor1 = data.get('Actor1Name', '')
+                actor2 = data.get('Actor2Name', '')
+                event_code = data.get('EventCode')
                 
-            meta_payload["url"] = data.get('SOURCEURL')
-            meta_payload["id"] = data.get('GlobalEventID')
+                text_to_embed = f"{actor1 if actor1 != None else 'Someone'} does {CAMEO_EVENTS.get(event_code)} to {actor2 if actor2 != None else 'someone'}."
+                if data.get('ActionGeo_FullName'):
+                    text_to_embed += f" The event took place in {data.get('ActionGeo_FullName')}."
+                if data.get('Actor1Geo_FullName'):
+                    text_to_embed += f" {actor1 if actor1 != None else 'Someone'} was located in {data.get('Actor1Geo_FullName')} at the time of the event."
+                if data.get('Actor2Geo_FullName'):
+                    text_to_embed += f" {actor2 if actor2 != None else 'Someone'} was located in {data.get('Actor2Geo_FullName')} at the time of the event."
+                    
+                meta_payload["url"] = data.get('SOURCEURL')
+                meta_payload["id"] = data.get('GlobalEventID')
 
-        if len(text_to_embed) > 10:
-            vector = model.encode(text_to_embed).tolist()
-            point_id = str(uuid.uuid4())
+            if len(text_to_embed) > 5:
+                valid_data_list.append({
+                    "text": text_to_embed,
+                    "payload": meta_payload,
+                    "source": current_source_type
+                })
 
-            target_source = TOPIC_GDELT if current_source_type == "wiki" else TOPIC_WIKI
+        except Exception as e:
+            print(f"Error processing msg: {e}")
 
-            search_result = qdrant.query_points(
-                collection_name=COLLECTION_NAME,
-                query=vector,
+    if not valid_data_list: 
+        continue
+
+    try: 
+        texts = [item["text"] for item in valid_data_list]
+        vectors = model.encode(texts, batch_size=len(texts)).tolist()
+
+        search_requests = []
+        for i, item in enumerate(valid_data_list):
+            target = TOPIC_GDELT if item["source"] == "wiki" else TOPIC_WIKI
+            search_requests.append(QueryRequest(
+                query=vectors[i],
                 limit=1,
                 with_payload=True,
                 score_threshold=MATCH_THRESHOLD,
-                query_filter=Filter(
-                    must=[
-                        FieldCondition(
-                            key="source",
-                            match=MatchValue(value=target_source)
-                        )
-                    ]
-                )
-            )
+                filter=Filter(must=[FieldCondition(key="source", match=MatchValue(value=target))])
+            ))
+        batch_results = qdrant.query_batch_points(collection_name=COLLECTION_NAME, requests=search_requests)
 
-            points = search_result.points
-
-            if points:
-                hit = points[0]
+        points_to_upsert = []
+        for i, result in enumerate(batch_results):
+            item = valid_data_list[i]
+            hits = result.points
+            
+            if hits:
+                hit = hits[0]
                 match_event = {
-                    "score": hit.score,
-                    "source_a": {
-                        "text": text_to_embed,
-                        "source": meta_payload.get("source"),
-                        "id": meta_payload.get("id"),
-                    },
-                    "source_b": {
-                        "text": hit.payload.get("text"),
-                        "source": hit.payload.get("source"),
-                        "id": hit.payload.get("id"),
-                    },
-                    "timestamp": str(uuid.uuid4())
-                }
-                
-                print(f"MATCH FOUND ({hit.score:.2f}): {current_source_type} <-> {hit.payload.get('source')}")
-                
-                producer.produce(
-                    TOPIC_MATCHES,
-                    key=str(uuid.uuid4()),
-                    value=json.dumps(match_event),
-                    on_delivery=delivery_report
-                )
-                producer.poll(0)
-
-            qdrant.upsert(
-                collection_name=COLLECTION_NAME,
-                points=[PointStruct(
-                    id=point_id,
-                    vector=vector,
-                    payload={
-                        "text": text_to_embed,
-                        **meta_payload
+                        "score": hit.score,
+                        "source_a": {
+                            "text": item["text"],
+                            "source": item["source"],
+                            **item["payload"],
+                        },
+                        "source_b": {
+                            "text": hit.payload.get("text"),
+                            "source": hit.payload.get("source"),
+                            "id": hit.payload.get("id"),
+                        },
+                        "timestamp": str(time.time())
                     }
-                )]
-            )
+                producer.produce(TOPIC_MATCHES, json.dumps(match_event), on_delivery=delivery_report)
+                print(f"MATCH ({hit.score:.2f})", flush=True)
+
+            points_to_upsert.append(PointStruct(
+                id=str(uuid.uuid4()), 
+                vector=vectors[i], 
+                payload={"text": item["text"], **item["payload"]}
+            ))
+
+        if points_to_upsert:
+            qdrant.upsert(collection_name=COLLECTION_NAME, points=points_to_upsert)
+            
+        producer.poll(0)
 
     except Exception as e:
-        print(f"Error processing msg: {e}")
+        print(f"Batch Error: {e}", flush=True)

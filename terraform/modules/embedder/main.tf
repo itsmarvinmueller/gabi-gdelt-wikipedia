@@ -9,6 +9,14 @@ resource "kubernetes_namespace" "qdrant-namespace" {
   }
 }
 
+resource "kubectl_manifest" "wiki-gdelt-matches-topic" {
+  yaml_body = templatefile("${path.module}/manifests/kafka-topic.yaml", {
+    namespace = local.namespace
+    cluster_name = var.cluster_name
+    topic_name = local.matches_topic_name
+  })
+}
+
 resource "kubectl_manifest" "embedder-deploy" {
     yaml_body = templatefile("${path.module}/manifests/deploy-embedder.yaml", { 
         namespace = local.namespace 
