@@ -47,6 +47,7 @@ module "spark-jobs" {
   wikimedia_topic_raw = module.source-wikimedia.topic_name_raw
   wikimedia_topic_clean = module.source-wikimedia.topic_name
   schema_registry_url = module.schema-registry.registry_url
+  gdelt_mentions_topic = module.source-gdelt.mentions_topic_name
   wikimedia_schema_artifact_id = module.schema-registry.wikimedia_schema_artifact_id
   depends_on = [module.spark, module.kafka, module.source-wikimedia, module.source-gdelt, module.schema-registry]
 }

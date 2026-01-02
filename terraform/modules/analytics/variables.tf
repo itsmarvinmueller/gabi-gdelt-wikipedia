@@ -23,6 +23,12 @@ variable "wikimedia_topic_clean" {
   type = string
 }
 
+variable "gdelt_mentions_topic" {
+  description = "The Kafka topic for gdelt mentions."
+  type = string
+}
+
+
 variable "wikimedia_schema_artifact_id" {
   description = "The schema artifact ID for Wikimedia data."
   type = string
