@@ -81,3 +81,10 @@ module "embedder" {
   cluster_name = module.kafka.cluster_name
   depends_on = [module.kafka, module.schema-registry, module.vectordb, module.source-gdelt, module.source-wikimedia]
 } 
+
+module "app" {
+  source = "./modules/app"
+  kafka_bootstrap_servers = module.kafka.bootstrap_servers
+  mentions_stats_topic = module.spark-jobs.mentions_stats_topic
+  depends_on = [module.kafka, module.spark-jobs]
+}

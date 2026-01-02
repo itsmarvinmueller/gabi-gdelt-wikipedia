@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-to-redis-service
+  namespace: ${namespace}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka-to-redis-service
+  template:
+    metadata:
+      labels:
+        app: kafka-to-redis-service
+    spec:
+      containers:
+        - name: kafka-to-redis
+          image: python:3.9-slim
+          command: ["/bin/sh", "-c"]
+          args: ["pip install -r /app/requirements.txt && python -u /app/kafka-to-redis.py"]
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: "${kafka_bootstrap_servers}"
+            - name: REDIS_HOST
+              value: "${redis_host}"
+            - name: REDIS_PORT
+              value: "${redis_port}"
+            - name: REDIS_DB
+              value: "${redis_db}"
+            - name: MENTIONS_STATS_TOPIC
+              value: "${mentions_stats_topic}"
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+          volumeMounts:
+            - name: code 
+              mountPath: /app
+            - name: data 
+              mountPath: /data
+      volumes:
+        - name: code
+          configMap: { name: kafka-to-redis-code }
+        - name: data 
+          emptyDir: {} 
