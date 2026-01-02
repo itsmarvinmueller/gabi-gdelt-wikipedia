@@ -50,7 +50,6 @@ resource "kubernetes_config_map" "kafka-to-redis-code" {
   depends_on = [kubernetes_namespace.app-namespace]
 }
 
-##########################
 resource "kubectl_manifest" "app-client-deploy" {
   yaml_body = templatefile("${path.module}/manifests/deploy-app-client.yaml", {
       namespace = local.namespace
