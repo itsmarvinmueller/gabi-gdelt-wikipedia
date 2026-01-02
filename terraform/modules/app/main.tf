@@ -45,7 +45,30 @@ resource "kubernetes_config_map" "kafka-to-redis-code" {
 }
   data = {
     "kafka-to-redis.py" = file("${path.module}/files/kafka-to-redis.py")
-    "requirements.txt"  = file("${path.module}/files/requirements.txt")
+    "requirements.txt"  = file("${path.module}/files/requirements-k2r.txt")
+  }
+  depends_on = [kubernetes_namespace.app-namespace]
+}
+
+##########################
+resource "kubectl_manifest" "app-client-deploy" {
+  yaml_body = templatefile("${path.module}/manifests/deploy-app-client.yaml", {
+      namespace = local.namespace
+      redis_host = local.redis_host
+      redis_port = local.redis_port
+      redis_db = local.redis_db
+  })
+  depends_on = [helm_release.redis, kubernetes_config_map.app-client-code]
+}
+
+resource "kubernetes_config_map" "app-client-code" {
+  metadata { 
+    name = "app-client-code" 
+    namespace = local.namespace 
+}
+  data = {
+    "app-client.py" = file("${path.module}/files/app-client.py")
+    "requirements.txt"  = file("${path.module}/files/requirements-client.txt")
   }
   depends_on = [kubernetes_namespace.app-namespace]
 }

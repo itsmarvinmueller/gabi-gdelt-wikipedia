@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-client-service
+  namespace: ${namespace}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app-client-service
+  template:
+    metadata:
+      labels:
+        app: app-client-service
+    spec:
+      containers:
+        - name: app-client
+          image: python:3.9-slim
+          command: ["/bin/sh", "-c"]
+          args: ["pip install -r /app/requirements.txt && python -u /app/app-client.py"]
+          env:
+            - name: REDIS_HOST
+              value: "${redis_host}"
+            - name: REDIS_PORT
+              value: "${redis_port}"
+            - name: REDIS_DB
+              value: "${redis_db}"
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+          volumeMounts:
+            - name: code 
+              mountPath: /app
+            - name: data 
+              mountPath: /data
+      volumes:
+        - name: code
+          configMap: { name: app-client-code }
+        - name: data 
+          emptyDir: {} 
