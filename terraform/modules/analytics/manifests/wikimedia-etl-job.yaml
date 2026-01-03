@@ -31,7 +31,7 @@ spec:
     volumeMounts:
       - name: script-vol
         mountPath: /app
-      - name: ivy-cache
+      - name: ivy-cache-vol
         mountPath: /tmp/ivy2
 
   executor:
@@ -42,7 +42,7 @@ spec:
     volumeMounts:
       - name: script-vol
         mountPath: /app
-      - name: ivy-cache
+      - name: ivy-cache-vol
         mountPath: /tmp/ivy2
 
   volumes:
