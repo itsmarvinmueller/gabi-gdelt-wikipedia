@@ -34,6 +34,7 @@ resource "kubectl_manifest" "kafka-to-redis-deploy" {
       redis_port = local.redis_port
       redis_db = local.redis_db
       mentions_stats_topic = var.mentions_stats_topic
+      matches_stats_topic = var.matches_stats_topic
   })
   depends_on = [helm_release.redis, kubernetes_config_map.kafka-to-redis-code]
 }

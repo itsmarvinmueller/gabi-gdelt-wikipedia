@@ -7,3 +7,8 @@ variable "mentions_stats_topic" {
     description = "The name of the mentions stats topic."
     type = string
 }
+
+variable "matches_stats_topic" {
+    description = "The name of the matches stats topic."
+    type = string
+}

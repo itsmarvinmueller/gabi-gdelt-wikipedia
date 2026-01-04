@@ -29,6 +29,8 @@ spec:
               value: "${redis_db}"
             - name: MENTIONS_STATS_TOPIC
               value: "${mentions_stats_topic}"
+            - name: MATCHES_STATS_TOPIC
+              value: "${matches_stats_topic}"
           resources:
             requests:
               memory: "1Gi"
