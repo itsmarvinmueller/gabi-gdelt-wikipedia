@@ -46,7 +46,7 @@ build-spark-image:
 
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-    - docker build -t $IMAGE_TAG -f docker/spark-with-deps/Dockerfile .
+    - docker build -t $IMAGE_TAG docker/spark-with-deps/
     - docker push $IMAGE_TAG
 
   rules:
