@@ -1,7 +1,7 @@
 locals {
   mentions_stats_topic = "stats.gdelt.mentions"
+  matches_stats_topic = "stats.matches"
 }
-
 
 resource "kubernetes_config_map" "spark-wikimedia-etl-script" {
   metadata {
@@ -53,5 +53,32 @@ resource "kubectl_manifest" "spark-mentions-stats-job" {
 
   depends_on = [
     kubernetes_config_map.spark-mentions-stats-script
+  ]
+}
+
+resource "kubernetes_config_map" "spark-matches-stats-script" {
+  metadata {
+    name      = "spark-matches-stats-script"
+    namespace = var.namespace
+  }
+  data = {
+    "processor.py" = file("${path.module}/pyspark/matches-stats.py")
+  }
+}
+
+resource "kubectl_manifest" "spark-matches-stats-job" {
+  yaml_body = templatefile("${path.module}/manifests/matches-stats-job.yaml", {
+    namespace = var.namespace,
+    config_map_name = kubernetes_config_map.spark-matches-stats-script.metadata[0].name,
+
+    kafka_bootstrap_servers = var.kafka_bootstrap_server,
+    matches_topic = var.matches_topic,
+    matches_stats_topic = local.matches_stats_topic,
+    wiki_topic = var.wikimedia_topic_clean,
+    gdelt_topic = var.gdelt_exports_topic
+  })
+
+  depends_on = [
+    kubernetes_config_map.spark-matches-stats-script
   ]
 }

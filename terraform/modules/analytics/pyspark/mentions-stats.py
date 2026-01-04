@@ -3,7 +3,7 @@ import sys
 import json
 import urllib.request
 from pyspark.sql import SparkSession
-from pyspark.sql.functions import col, from_json, to_json, struct, count, avg, max as spark_max, min as spark_min, udf
+from pyspark.sql.functions import col, from_json, to_json, struct, count, avg, max as spark_max, min as spark_min, udf, to_timestamp, unix_timestamp
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType, BinaryType
 from pyspark.sql.avro.functions import from_avro, to_avro
 
@@ -76,8 +76,8 @@ stats_df = mentions_df \
         count("*").alias("mention_count"),
         
         # Differenz zwischen MentionTimeDate und EventTimeDate
-        avg((col("data.MentionTimeDate") - col("data.EventTimeDate"))).alias("avg_time_diff"),
-        spark_max((col("data.MentionTimeDate") - col("data.EventTimeDate"))).alias("max_time_diff"),
+        avg(unix_timestamp(to_timestamp(col("data.MentionTimeDate"), "yyyyMMddHHmmss")) - unix_timestamp(to_timestamp(col("data.EventTimeDate"), "yyyyMMddHHmmss"))).alias("avg_time_diff")
+        spark_max(unix_timestamp(to_timestamp(col("data.MentionTimeDate"), "yyyyMMddHHmmss")) - unix_timestamp(to_timestamp(col("data.EventTimeDate"), "yyyyMMddHHmmss"))).alias("max_time_diff")
         
         # SentenceID Statistiken
         avg("data.SentenceID").alias("avg_sentence_id"),

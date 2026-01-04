@@ -423,8 +423,14 @@ while True:
                 comment = data.get('comment', '')
                 text_to_embed = f"{title}. {comment}"
                 meta_payload["url"] = data.get('meta', {}).get('uri')
-                meta_payload["user"] = data.get('user')
                 meta_payload["id"] = data.get('id')
+                # For stats:
+                meta_payload["type"] = data.get('type')
+                meta_payload["bot"] = data.get('bot')
+                meta_payload["minor"] = data.get('minor', None)
+                meta_payload["timestamp"] = data.get('timestamp')
+                meta_payload["server_name"] = data.get("server_name")
+                meta_payload["length"] = data.get('length', None)
 
             elif topic == TOPIC_GDELT:
                 current_source_type = "gdelt"
@@ -442,6 +448,12 @@ while True:
                     
                 meta_payload["url"] = data.get('SOURCEURL')
                 meta_payload["id"] = data.get('GlobalEventID')
+                # For stats:
+                meta_payload["DATEADDED"] = data.get('DATEADDED')
+                meta_payload["AvgTone"] = data.get('AvgTone') # in the first 15 minutes
+                meta_payload["GoldsteinScale"] = data.get('GoldsteinScale')
+                meta_payload["EventRootCode"] = data.get('EventRootCode')
+                meta_payload["EventBaseCode"] = data.get('EventBaseCode')
 
             if len(text_to_embed) > 5:
                 valid_data_list.append({
@@ -481,15 +493,17 @@ while True:
                 hit = hits[0]
                 match_event = {
                         "score": hit.score,
-                        "source_a": {
+                        item["source"]: {
                             "text": item["text"],
                             "source": item["source"],
+                            "id": item["id"],
                             **item["payload"],
                         },
-                        "source_b": {
+                        hit.payload.get("source"): {
                             "text": hit.payload.get("text"),
                             "source": hit.payload.get("source"),
                             "id": hit.payload.get("id"),
+                            **hit.payload
                         },
                         "timestamp": str(time.time())
                     }

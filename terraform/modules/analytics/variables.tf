@@ -28,6 +28,15 @@ variable "gdelt_mentions_topic" {
   type = string
 }
 
+variable "gdelt_exports_topic" {
+  description = "The Kafka topic for gdelt exports."
+  type = string
+}
+
+variable "matches_topic" {
+  description = "The Kafka topic for matches."
+  type = string
+}
 
 variable "wikimedia_schema_artifact_id" {
   description = "The schema artifact ID for Wikimedia data."
