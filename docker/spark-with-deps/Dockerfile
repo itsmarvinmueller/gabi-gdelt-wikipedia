@@ -7,16 +7,24 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
+RUN curl -fLo cs https://git.io/coursier-cli-linux && \
+    chmod +x cs && \
+    mv cs /usr/local/bin/
+
 COPY requirements.txt /tmp/requirements.txt
 
 RUN pip3 install --no-cache-dir \
     -r /tmp/requirements.txt 
 
-COPY packages.txt /tmp/packages.txt
-COPY fetch_packages.py /tmp/fetch_packages.py
-    
-RUN python3 /tmp/fetch_packages.py
+WORKDIR /opt/spark/jars
 
-RUN rm /tmp/requirements.txt /tmp/packages.txt /tmp/fetch_packages.py
+COPY packages.txt /tmp/packages.txt
+
+RUN packages=$(grep -v '^#' /tmp/packages.txt | tr '\n' ' ') && \
+    echo "Resolving dependencies: $packages" && \
+    /usr/local/bin/cs fetch --cache /tmp/coursier-cache $packages > /tmp/jars_list.txt && \
+    xargs -a /tmp/jars_list.txt cp -n -t /opt/spark/jars/ || true
+
+RUN rm -rf /tmp/requirements.txt /tmp/packages.txt /tmp/coursier-cache /tmp/jars_list.txt
 
 USER 185
