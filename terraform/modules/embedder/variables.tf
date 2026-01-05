@@ -8,6 +8,11 @@ variable "cluster_name" {
   type = string
 }
 
+variable "kafka-topic-namespace" {
+  description = "The Kubernetes namespace for Kafka topics."
+  type = string
+}
+
 variable "schema_registry_url" {
   description = "The URL for the Schema Registry service."
   type = string

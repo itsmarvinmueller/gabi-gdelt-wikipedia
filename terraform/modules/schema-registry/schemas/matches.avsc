@@ -1,0 +1,80 @@
+{
+  "type": "record",
+  "name": "MatchEvent",
+  "namespace": "com.datapipeline.events",
+  "doc": "Schema representing a semantic match between Wiki and GDELT events",
+  "fields": [
+    {
+      "name": "score",
+      "type": ["null", "double"],
+      "default": null,
+      "doc": "Similarity score (Cosine distance)"
+    },
+    {
+      "name": "timestamp",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Processing timestamp of the match"
+    },
+    {
+      "name": "wiki",
+      "type": [
+        "null",
+        {
+          "type": "record",
+          "name": "WikiPayload",
+          "fields": [
+            {"name": "text", "type": ["null", "string"], "default": null},
+            {"name": "source", "type": ["null", "string"], "default": null},
+            {"name": "timestamp", "type": ["null", "long"], "default": null},
+            {"name": "url", "type": ["null", "string"], "default": null},
+            {"name": "id", "type": ["null", "long"], "default": null},
+            {"name": "type", "type": ["null", "string"], "default": null},
+            {"name": "bot", "type": ["null", "boolean"], "default": null},
+            {"name": "minor", "type": ["null", "boolean"], "default": null},
+            {"name": "server_name", "type": ["null", "string"], "default": null},
+            {
+              "name": "length",
+              "type": [
+                "null",
+                {
+                  "type": "record",
+                  "name": "WikiLength",
+                  "fields": [
+                    {"name": "old", "type": ["null", "int"], "default": null},
+                    {"name": "new", "type": ["null", "int"], "default": null}
+                  ]
+                }
+              ],
+              "default": null
+            }
+          ]
+        }
+      ],
+      "default": null
+    },
+    {
+      "name": "gdelt",
+      "type": [
+        "null",
+        {
+          "type": "record",
+          "name": "GdeltPayload",
+          "fields": [
+            {"name": "text", "type": ["null", "string"], "default": null},
+            {"name": "source", "type": ["null", "string"], "default": null},
+            {"name": "timestamp", "type": ["null", "string"], "default": null},
+            {"name": "url", "type": ["null", "string"], "default": null},
+            {"name": "id", "type": ["null", "long"], "default": null},
+            {"name": "DATEADDED", "type": ["null", "long"], "default": null},
+            {"name": "AvgTone", "type": ["null", "double"], "default": null},
+            {"name": "GoldsteinScale", "type": ["null", "double"], "default": null},
+            {"name": "EventRootCode", "type": ["null", "string"], "default": null},
+            {"name": "EventBaseCode", "type": ["null", "string"], "default": null}
+          ]
+        }
+      ],
+      "default": null
+    }
+  ]
+}

@@ -30,12 +30,14 @@ spec:
         value: "${matches_topic}"
       - name: MATCHES_STATS_TOPIC
         value: "${matches_stats_topic}"
-      - name: WIKI_TOPIC
+      - name: WIKIMEDIA_TOPIC
         value: "${wiki_topic}"
       - name: GDELT_TOPIC
         value: "${gdelt_topic}"
       - name: KAFKA_BOOTSTRAP
         value: "${kafka_bootstrap_servers}"
+      - name: SCHEMA_REGISTRY_COMPAT
+        value: "${schema_registry_compat}"
     volumeMounts:
       - name: script-vol
         mountPath: /app

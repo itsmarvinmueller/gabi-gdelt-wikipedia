@@ -4,6 +4,7 @@ locals {
     wikimedia_schema_artifact_id = "wikimedia.recentchange-value"
     gdelt_export_schema_artifact_id = "gdelt.export-value"
     gdelt_mentions_schema_artifact_id = "gdelt.mentions-value"
+    matches_schema_artifact_id = "data.matches-value"
 }
 
 resource "kubernetes_namespace" "schema-registry-namespace" {
@@ -263,6 +264,58 @@ resource "kubernetes_job" "register-gdelt-mentions-schema" {
           name = "schema-vol"
           config_map {
             name = kubernetes_config_map.gdelt-mentions-schema.metadata[0].name
+          }
+        }
+      }
+    }
+    ttl_seconds_after_finished = 300
+  }
+  depends_on = [kubernetes_service.apicurio, kubernetes_deployment.apicurio]
+}
+
+resource "kubernetes_config_map" "matches-schema" {
+  metadata {
+    name      = "matches-avro-schema"
+    namespace = local.namespace
+  }
+
+  data = {
+    "matches.avsc" = file("${path.module}/schemas/matches.avsc")
+  }
+  depends_on = [kubernetes_service.apicurio, kubernetes_deployment.apicurio]
+}
+
+resource "kubernetes_job" "register-matches-schema" {
+  metadata {
+    name      = "matches-schema-registrar-job"
+    namespace = local.namespace
+  }
+
+  spec {
+    template {
+      metadata {}
+      spec {
+        restart_policy = "OnFailure"
+
+        container {
+          name  = "curl-client"
+          image = "curlimages/curl"
+
+          command = ["/bin/sh", "-c"]
+          args = [
+            "curl -v -X POST -H 'Content-Type: application/json' -H 'X-Registry-ArtifactId: ${local.matches_schema_artifact_id}' -H 'X-Registry-ArtifactType: AVRO' --data @/data/matches.avsc '${local.registry_url}/apis/registry/v2/groups/default/artifacts?ifExists=RETURN_OR_UPDATE'"
+          ]
+
+          volume_mount {
+            name       = "schema-vol"
+            mount_path = "/data"
+          }
+        }
+
+        volume {
+          name = "schema-vol"
+          config_map {
+            name = kubernetes_config_map.matches-schema.metadata[0].name
           }
         }
       }

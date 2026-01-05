@@ -62,6 +62,14 @@ resource "kubernetes_config_map" "spark-mentions-stats-script" {
   }
 }
 
+resource "kubectl_manifest" "mentions-stats-topic" {
+  yaml_body = templatefile("${path.module}/manifests/kafka-topic.yaml", {
+    namespace = var.kafka-topic-namespace,
+    cluster_name = var.cluster_name
+    topic_name = local.mentions_stats_topic
+  })
+}
+
 resource "kubectl_manifest" "spark-mentions-stats-job" {
   yaml_body = templatefile("${path.module}/manifests/mentions-stats-job.yaml", {
     namespace = var.namespace,
@@ -90,6 +98,14 @@ resource "kubernetes_config_map" "spark-matches-stats-script" {
   }
 }
 
+resource "kubectl_manifest" "matches-stats-topic" {
+  yaml_body = templatefile("${path.module}/manifests/kafka-topic.yaml", {
+    namespace = var.kafka-topic-namespace
+    cluster_name = var.cluster_name
+    topic_name = local.matches_stats_topic
+  })
+}
+
 resource "kubectl_manifest" "spark-matches-stats-job" {
   yaml_body = templatefile("${path.module}/manifests/matches-stats-job.yaml", {
     namespace = var.namespace,
@@ -98,6 +114,7 @@ resource "kubectl_manifest" "spark-matches-stats-job" {
     secret_name = local.registry_secret_name,
 
     kafka_bootstrap_servers = var.kafka_bootstrap_server,
+    schema_registry_compat = var.schema_registry_url,
     matches_topic = var.matches_topic,
     matches_stats_topic = local.matches_stats_topic,
     wiki_topic = var.wikimedia_topic_clean,

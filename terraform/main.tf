@@ -44,6 +44,8 @@ module "spark-jobs" {
 
   namespace = module.spark.namespace
   kafka_bootstrap_server = module.kafka.bootstrap_servers
+  cluster_name = module.kafka.cluster_name
+  kafka-topic-namespace = module.kafka.namespace
   registry_username = var.registry_username
   registry_token = var.registry_token
   registry_base_url = var.registry_base_url
@@ -85,6 +87,7 @@ module "embedder" {
   wikimedia_topic_name = module.source-wikimedia.topic_name
   gdelt_exports_topic_name = module.source-gdelt.export_topic_name
   cluster_name = module.kafka.cluster_name
+  kafka-topic-namespace = module.kafka.namespace
   depends_on = [module.kafka, module.schema-registry, module.vectordb, module.source-gdelt, module.source-wikimedia]
 } 
 

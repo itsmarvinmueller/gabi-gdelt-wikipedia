@@ -4,7 +4,7 @@ import uuid
 import time
 from confluent_kafka import Consumer, Producer
 from confluent_kafka.schema_registry import SchemaRegistryClient
-from confluent_kafka.schema_registry.avro import AvroDeserializer
+from confluent_kafka.schema_registry.avro import AvroDeserializer, AvroSerializer
 from confluent_kafka.serialization import SerializationContext, MessageField
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue, QueryRequest
@@ -384,6 +384,12 @@ producer = Producer({
 
 print(f"Connected producer to Broker: {KAFKA_BROKER}")
 
+match_schema = schema_registry_client.get_latest_version(f"{TOPIC_MATCHES}-value")
+avro_serializer = AvroSerializer(
+    schema_registry_client,
+    match_schema.schema.schema_str
+)
+
 deserializers = {}
 def get_deserializer(topic):
     if topic not in deserializers:
@@ -414,7 +420,7 @@ while True:
             data = deserializer(msg.value(), SerializationContext(topic, MessageField.VALUE))
             
             text_to_embed = ""
-            meta_payload = {"source": topic, "timestamp": str(time.time())}
+            meta_payload = {"timestamp": str(time.time())}
             current_source_type = ""
 
             if topic == TOPIC_WIKI:
@@ -424,6 +430,7 @@ while True:
                 text_to_embed = f"{title}. {comment}"
                 meta_payload["url"] = data.get('meta', {}).get('uri')
                 meta_payload["id"] = data.get('id')
+                meta_payload["source"] = current_source_type
                 # For stats:
                 meta_payload["type"] = data.get('type')
                 meta_payload["bot"] = data.get('bot')
@@ -448,6 +455,7 @@ while True:
                     
                 meta_payload["url"] = data.get('SOURCEURL')
                 meta_payload["id"] = data.get('GlobalEventID')
+                meta_payload["source"] = current_source_type
                 # For stats:
                 meta_payload["DATEADDED"] = data.get('DATEADDED')
                 meta_payload["AvgTone"] = data.get('AvgTone') # in the first 15 minutes
@@ -474,7 +482,7 @@ while True:
 
         search_requests = []
         for i, item in enumerate(valid_data_list):
-            target = TOPIC_GDELT if item["source"] == "wiki" else TOPIC_WIKI
+            target = "gdelt" if item["source"] == "wiki" else "wiki"
             search_requests.append(QueryRequest(
                 query=vectors[i],
                 limit=1,
@@ -496,18 +504,16 @@ while True:
                         item["source"]: {
                             "text": item["text"],
                             "source": item["source"],
-                            "id": item["id"],
                             **item["payload"],
                         },
                         hit.payload.get("source"): {
                             "text": hit.payload.get("text"),
                             "source": hit.payload.get("source"),
-                            "id": hit.payload.get("id"),
                             **hit.payload
                         },
                         "timestamp": str(time.time())
                     }
-                producer.produce(TOPIC_MATCHES, json.dumps(match_event), on_delivery=delivery_report)
+                producer.produce(TOPIC_MATCHES, avro_serializer(match_event, SerializationContext(TOPIC_MATCHES, MessageField.VALUE)), on_delivery=delivery_report)
                 print(f"MATCH ({hit.score:.2f})", flush=True)
 
             points_to_upsert.append(PointStruct(

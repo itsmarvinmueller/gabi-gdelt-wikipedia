@@ -76,8 +76,8 @@ stats_df = mentions_df \
         count("*").alias("mention_count"),
         
         # Differenz zwischen MentionTimeDate und EventTimeDate
-        avg(unix_timestamp(to_timestamp(col("data.MentionTimeDate"), "yyyyMMddHHmmss")) - unix_timestamp(to_timestamp(col("data.EventTimeDate"), "yyyyMMddHHmmss"))).alias("avg_time_diff")
-        spark_max(unix_timestamp(to_timestamp(col("data.MentionTimeDate"), "yyyyMMddHHmmss")) - unix_timestamp(to_timestamp(col("data.EventTimeDate"), "yyyyMMddHHmmss"))).alias("max_time_diff")
+        avg(unix_timestamp(to_timestamp(col("data.MentionTimeDate").cast("string"), "yyyyMMddHHmmss")) - unix_timestamp(to_timestamp(col("data.EventTimeDate").cast("string"), "yyyyMMddHHmmss"))).alias("avg_time_diff"),
+        spark_max(unix_timestamp(to_timestamp(col("data.MentionTimeDate").cast("string"), "yyyyMMddHHmmss")) - unix_timestamp(to_timestamp(col("data.EventTimeDate").cast("string"), "yyyyMMddHHmmss"))).alias("max_time_diff"),
         
         # SentenceID Statistiken
         avg("data.SentenceID").alias("avg_sentence_id"),
