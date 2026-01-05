@@ -1,6 +1,26 @@
 locals {
+  registry_secret_name = "docker-registry-secret"
   mentions_stats_topic = "stats.gdelt.mentions"
   matches_stats_topic = "stats.matches"
+}
+
+resource "kubernetes_secret" "docker-registry" {
+  metadata {
+    name = local.registry_secret_name
+    namespace = var.namespace
+  }
+
+  type = "kubernetes.io/dockerconfigjson"
+
+  data = {
+    ".dockerconfigjson" = jsonencode({
+      auths = {
+        "${var.registry_base_url}:5000" = {
+          auth = base64encode("${var.registry_username}:${var.registry_token}")
+        }
+      }
+    })
+  }
 }
 
 resource "kubernetes_config_map" "spark-wikimedia-etl-script" {
@@ -23,10 +43,12 @@ resource "kubectl_manifest" "spark-wikimedia-etl-job" {
   yaml_body = templatefile("${path.module}/manifests/wikimedia-etl-job.yaml", {
     namespace = var.namespace,
     config_map_name = kubernetes_config_map.spark-wikimedia-etl-script.metadata[0].name,
+    spark_image_url = var.spark_image,
+    secret_name = local.registry_secret_name,
   })
 
   depends_on = [
-    kubernetes_config_map.spark-wikimedia-etl-script
+    kubernetes_config_map.spark-wikimedia-etl-script, kubernetes_secret.docker-registry
   ]
 }
 
@@ -44,6 +66,8 @@ resource "kubectl_manifest" "spark-mentions-stats-job" {
   yaml_body = templatefile("${path.module}/manifests/mentions-stats-job.yaml", {
     namespace = var.namespace,
     config_map_name = kubernetes_config_map.spark-mentions-stats-script.metadata[0].name,
+    spark_image_url = var.spark_image,
+    secret_name = local.registry_secret_name,
 
     kafka_bootstrap_servers = var.kafka_bootstrap_server,
     schema_registry_compat = var.schema_registry_url,
@@ -52,7 +76,7 @@ resource "kubectl_manifest" "spark-mentions-stats-job" {
   })
 
   depends_on = [
-    kubernetes_config_map.spark-mentions-stats-script
+    kubernetes_config_map.spark-mentions-stats-script, kubernetes_secret.docker-registry
   ]
 }
 
@@ -70,6 +94,8 @@ resource "kubectl_manifest" "spark-matches-stats-job" {
   yaml_body = templatefile("${path.module}/manifests/matches-stats-job.yaml", {
     namespace = var.namespace,
     config_map_name = kubernetes_config_map.spark-matches-stats-script.metadata[0].name,
+    spark_image_url = var.spark_image,
+    secret_name = local.registry_secret_name,
 
     kafka_bootstrap_servers = var.kafka_bootstrap_server,
     matches_topic = var.matches_topic,
@@ -79,6 +105,6 @@ resource "kubectl_manifest" "spark-matches-stats-job" {
   })
 
   depends_on = [
-    kubernetes_config_map.spark-matches-stats-script
+    kubernetes_config_map.spark-matches-stats-script, kubernetes_secret.docker-registry
   ]
 }

@@ -44,6 +44,10 @@ module "spark-jobs" {
 
   namespace = module.spark.namespace
   kafka_bootstrap_server = module.kafka.bootstrap_servers
+  registry_username = var.registry_username
+  registry_token = var.registry_token
+  registry_base_url = var.registry_base_url
+  spark_image = var.spark_image
   wikimedia_topic_raw = module.source-wikimedia.topic_name_raw
   wikimedia_topic_clean = module.source-wikimedia.topic_name
   schema_registry_url = module.schema-registry.registry_url

@@ -7,8 +7,11 @@ spec:
   type: Python
   pythonVersion: "3"
   mode: cluster
-  image: "docker.io/library/spark:4.0.0"
-  imagePullPolicy: IfNotPresent
+  image: ${spark_image_url}
+  imagePullPolicy: Always
+
+  imagePullSecrets:
+    - ${secret_name}
   
   mainApplicationFile: "local:///app/processor.py"
   sparkVersion: "4.0.0"
@@ -16,18 +19,12 @@ spec:
   restartPolicy:
     type: OnFailure
     onFailureRetries: 5
-  
-  deps:
-    packages:
-      - org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.0
-      - org.apache.spark:spark-avro_2.13:4.0.0
 
   driver:
     cores: 1
     coreLimit: "1200m"
     memory: "512m"
     serviceAccount: spark-operator-spark
-    javaOptions: "-Divy.cache.dir=/tmp/ivy2/cache -Divy.home=/tmp/ivy2"
     env:
       - name: MATCHES_TOPIC
         value: "${matches_topic}"
@@ -42,14 +39,11 @@ spec:
     volumeMounts:
       - name: script-vol
         mountPath: /app
-      - name: ivy-cache-vol
-        mountPath: /tmp/ivy2
 
   executor:
     cores: 1
     instances: 1
     memory: "512m"
-    javaOptions: "-Divy.cache.dir=/tmp/ivy2/cache -Divy.home=/tmp/ivy2"
     env:
       - name: MATCHES_TOPIC
         value: "${matches_topic}"
@@ -64,12 +58,8 @@ spec:
     volumeMounts:
       - name: script-vol
         mountPath: /app
-      - name: ivy-cache-vol
-        mountPath: /tmp/ivy2
 
   volumes:
     - name: script-vol
       configMap:
         name: ${config_map_name}
-    - name: ivy-cache-vol
-      emptyDir: {}

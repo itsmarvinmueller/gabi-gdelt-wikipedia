@@ -23,3 +23,8 @@ variable "sse_connect_image" {
   description = "The image URL for the SSE Kafka Connect image"
   type = string
 }
+
+variable "spark_image" {
+  description = "The image URL for the Spark image"
+  type = string
+}
