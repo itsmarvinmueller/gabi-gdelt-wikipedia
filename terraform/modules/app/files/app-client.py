@@ -25,6 +25,7 @@ HTML_TEMPLATE = """
 <html>
 <head>
     <title>Language Stats Viewer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -40,6 +41,15 @@ HTML_TEMPLATE = """
             border-radius: 5px;
             box-shadow: 0 2px 5px rgba(0,0,0,0.1);
             overflow-x: auto;
+            margin-bottom: 20px;
+        }
+        .chart-container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: none;
         }
         table {
             border-collapse: collapse;
@@ -56,6 +66,10 @@ HTML_TEMPLATE = """
             color: white;
             position: sticky;
             top: 0;
+            cursor: pointer;
+        }
+        th:hover {
+            background-color: #004c99;
         }
         tr:hover {
             background-color: #f5f5f5;
@@ -73,7 +87,13 @@ HTML_TEMPLATE = """
     <div class="metadata">
         <p><strong>Total Events Processed:</strong> {{ total_events }}</p>
         <p><strong>Last Updated:</strong> {{ timestamp }}</p>
+        <p><em>Click on a column header to visualize the data.</em></p>
     </div>
+
+    <div class="chart-container" id="chartContainer">
+        <canvas id="statsChart"></canvas>
+    </div>
+
     <div class="stats-container">
         {% if table_html %}
             {{ table_html | safe }}
@@ -81,6 +101,62 @@ HTML_TEMPLATE = """
             <p>No data available or processed.</p>
         {% endif %}
     </div>
+
+    <script>
+        const chartData = {{ chart_data | safe }};
+        let myChart = null;
+
+        function renderChart(metric) {
+            const ctx = document.getElementById('statsChart').getContext('2d');
+            document.getElementById('chartContainer').style.display = 'block';
+            
+            // Extract data
+            const labels = chartData.map(item => item.language);
+            const data = chartData.map(item => item[metric]);
+
+            if (myChart) {
+                myChart.destroy();
+            }
+
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: metric,
+                        data: data,
+                        backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+            
+            // Scroll to chart
+            document.getElementById('chartContainer').scrollIntoView({behavior: 'smooth'});
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+             const ths = document.querySelectorAll('th');
+             ths.forEach(th => {
+                 th.addEventListener('click', () => {
+                     const metric = th.innerText.trim();
+                     // Check if metric exists in data (ignoring index col usually)
+                     if (chartData.length > 0 && (chartData[0].hasOwnProperty(metric))) {
+                         renderChart(metric);
+                     }
+                 });
+             });
+        });
+    </script>
 </body>
 </html>
 """
@@ -147,7 +223,8 @@ def index():
                 HTML_TEMPLATE,
                 table_html="<p>No valid data found.</p>",
                 total_events=0,
-                timestamp=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                timestamp=datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                chart_data="[]"
             )
 
         df = pd.DataFrame(raw_data)
@@ -187,11 +264,15 @@ def index():
         
         table_html = df_grouped.to_html(classes='data-table', border=0)
 
+        # Prepare chart data
+        chart_data = df_grouped.reset_index().to_json(orient='records')
+
         return render_template_string(
             HTML_TEMPLATE,
             table_html=table_html,
             total_events=len(keys),
-            timestamp=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            timestamp=datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            chart_data=chart_data
         )
             
     except Exception as e:
