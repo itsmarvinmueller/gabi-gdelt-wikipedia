@@ -237,7 +237,9 @@ def index():
         # Define aggregation dictionary
         agg_dict = {}
         for col in STATS_COLS:
-            if col.endswith('_count'):
+            if col == 'mention_count':
+                agg_dict[col] = ['sum', 'min', 'max', 'mean']
+            elif col.endswith('_count'):
                 agg_dict[col] = 'sum'
             elif col.startswith('min'):
                 agg_dict[col] = 'min'
@@ -248,6 +250,20 @@ def index():
         
         # Aggregate
         df_grouped = df.groupby('language').agg(agg_dict)
+
+        # Flatten MultiIndex columns
+        flat_cols = []
+        for col, agg in df_grouped.columns:
+            if col == 'mention_count':
+                if agg == 'sum':
+                    flat_cols.append('mention_count')
+                elif agg == 'mean':
+                    flat_cols.append('avg_mention_count')
+                else:
+                    flat_cols.append(f"{agg}_{col}")
+            else:
+                flat_cols.append(col)
+        df_grouped.columns = flat_cols
         
         # Calculate final weighted averages and restore column names
         for col in avg_cols:
@@ -257,9 +273,14 @@ def index():
                 df_grouped.drop(columns=[col + '_weighted'], inplace=True) # Cleanup helper col
 
         # Determine output columns (filter out intermediate ones if any remain and ensure order)
-        # Note: agg_dict keys were STATS_COLS + weighted cols, but we drop weighted cols.
-        # We need to ensure we have all STATS_COLS in correct order.
-        df_grouped = df_grouped[STATS_COLS]
+        final_cols = []
+        for col in STATS_COLS:
+            final_cols.append(col)
+            if col == 'mention_count':
+                final_cols.extend(['min_mention_count', 'max_mention_count', 'avg_mention_count'])
+        
+        # Keep only valid/existing columns in consistent order
+        df_grouped = df_grouped[[c for c in final_cols if c in df_grouped.columns]]
         df_grouped = df_grouped.round(2)
         
         table_html = df_grouped.to_html(classes='data-table', border=0)
