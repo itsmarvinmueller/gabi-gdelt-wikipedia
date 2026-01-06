@@ -13,8 +13,9 @@ RUN curl -fLo cs https://git.io/coursier-cli-linux && \
 
 COPY requirements.txt /tmp/requirements.txt
 
-RUN pip3 install --no-cache-dir \
-    -r /tmp/requirements.txt 
+RUN pip3 install --upgrade pip
+RUN pip3 install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+RUN pip3 install --no-cache-dir -r /tmp/requirements.txt 
 
 WORKDIR /opt/spark/jars
 
