@@ -3,6 +3,8 @@ import redis
 import json
 from datetime import datetime
 import os
+import pandas as pd
+import numpy as np
 
 app = Flask(__name__)
 
@@ -22,7 +24,7 @@ HTML_TEMPLATE = """
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Redis Data Viewer</title>
+    <title>Language Stats Viewer</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -32,25 +34,33 @@ HTML_TEMPLATE = """
         h1 {
             color: #333;
         }
-        .data-container {
+        .stats-container {
             background-color: white;
             padding: 20px;
             border-radius: 5px;
             box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            overflow-x: auto;
         }
-        .data-item {
-            border-bottom: 1px solid #eee;
-            padding: 10px 0;
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 0.9em;
         }
-        .key {
-            font-weight: bold;
-            color: #0066cc;
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
         }
-        .value {
-            margin-left: 20px;
-            white-space: pre-wrap;
+        th {
+            background-color: #0066cc;
+            color: white;
+            position: sticky;
+            top: 0;
         }
-        .stats {
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+        .metadata {
             background-color: #e3f2fd;
             padding: 10px;
             margin-bottom: 20px;
@@ -59,70 +69,102 @@ HTML_TEMPLATE = """
     </style>
 </head>
 <body>
-    <h1>Redis Data Viewer</h1>
-    <div class="stats">
-        <p><strong>Total Keys:</strong> {{ total_keys }}</p>
+    <h1>Language Statistics</h1>
+    <div class="metadata">
+        <p><strong>Total Events Processed:</strong> {{ total_events }}</p>
         <p><strong>Last Updated:</strong> {{ timestamp }}</p>
     </div>
-    <div class="data-container">
-        {% if data %}
-            {% for item in data %}
-            <div class="data-item">
-                <div class="key">{{ item.key }}</div>
-                <div class="value">{{ item.value }}</div>
-            </div>
-            {% endfor %}
+    <div class="stats-container">
+        {% if table_html %}
+            {{ table_html | safe }}
         {% else %}
-            <p>No data found in Redis.</p>
+            <p>No data available or processed.</p>
         {% endif %}
     </div>
 </body>
 </html>
 """
 
+STATS_COLS = [
+    "mention_count",
+    "avg_time_diff", "max_time_diff",
+    "avg_sentence_id", "min_sentence_id", "max_sentence_id",
+    "avg_in_raw_text", "min_in_raw_text", "max_in_raw_text",
+    "avg_confidence", "min_confidence", "max_confidence",
+    "avg_doc_len", "min_doc_len", "max_doc_len",
+    "avg_doc_tone", "min_doc_tone", "max_doc_tone",
+    "matches_count",
+    "avg_time_to_edit", "min_time_to_edit", "max_time_to_edit",
+    "bot_count", "minor_count",
+    "avg_length_diff", "min_length_diff", "max_length_diff",
+    "avg_hit_score", "min_hit_score", "max_hit_score"
+]
+
+FILL_ZERO_COLS = [
+    "bot_count", "minor_count",
+    "avg_length_diff", "min_length_diff", "max_length_diff"
+]
+
+
 @app.route('/')
 def index():
     try:
-        # Alle Keys aus Redis holen
         keys = redis_client.keys('*')
         
-        data = []
+        raw_data = []
         for key in keys:
-            # Typ des Keys ermitteln
-            key_type = redis_client.type(key)
-            
-            # Wert basierend auf Typ holen
-            if key_type == 'string':
-                value = redis_client.get(key)
-                # Versuche JSON zu parsen
-                try:
-                    value = json.dumps(json.loads(value), indent=2)
-                except:
-                    pass
-            elif key_type == 'list':
-                value = redis_client.lrange(key, 0, -1)
-                value = json.dumps(value, indent=2)
-            elif key_type == 'set':
-                value = list(redis_client.smembers(key))
-                value = json.dumps(value, indent=2)
-            elif key_type == 'hash':
-                value = redis_client.hgetall(key)
-                value = json.dumps(value, indent=2)
-            else:
-                value = f"Type: {key_type}"
-            
-            data.append({
-                'key': key,
-                'value': value
-            })
+            try:
+                val_str = redis_client.get(key)
+                if not val_str:
+                    continue
+                    
+                val = json.loads(val_str)
+                
+                if "lang_dict" not in val or not val["lang_dict"]:
+                    continue
+                
+                for col in FILL_ZERO_COLS:
+                    if col not in val or val[col] is None or val[col] == "":
+                         val[col] = 0
+                
+                lang_dict = val["lang_dict"]
+                
+                row_base = {}
+                for col in STATS_COLS:
+                    row_base[col] = val.get(col, 0)
+                
+                for lang in lang_dict.keys():
+                    new_row = row_base.copy()
+                    new_row['language'] = lang
+                    raw_data.append(new_row)
+                    
+            except Exception as e:
+                print(f"Error processing key {key}: {e}")
+                continue
+
+        if not raw_data:
+            return render_template_string(
+                HTML_TEMPLATE,
+                table_html="<p>No valid data found.</p>",
+                total_events=0,
+                timestamp=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            )
+
+        df = pd.DataFrame(raw_data)
         
+        # Aggregate by language - Calculate Mean
+        df_grouped = df.groupby('language')[STATS_COLS].mean()
+        df_grouped = df_grouped.round(2)
+        
+        table_html = df_grouped.to_html(classes='data-table', border=0)
+
         return render_template_string(
             HTML_TEMPLATE,
-            data=data,
-            total_keys=len(keys),
+            table_html=table_html,
+            total_events=len(keys),
             timestamp=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         )
-    
+            
     except Exception as e:
         return f"<h1>Error</h1><p>{str(e)}</p>"
 
