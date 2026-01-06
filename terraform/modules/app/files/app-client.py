@@ -152,8 +152,37 @@ def index():
 
         df = pd.DataFrame(raw_data)
         
-        # Aggregate by language - Calculate Mean
-        df_grouped = df.groupby('language')[STATS_COLS].mean()
+        # Prepare for weighted averages
+        avg_cols = [c for c in STATS_COLS if c.startswith('avg_')]
+        for col in avg_cols:
+            df[col + '_weighted'] = df[col] * df['mention_count']
+
+        # Define aggregation dictionary
+        agg_dict = {}
+        for col in STATS_COLS:
+            if col.endswith('_count'):
+                agg_dict[col] = 'sum'
+            elif col.startswith('min'):
+                agg_dict[col] = 'min'
+            elif col.startswith('max'):
+                agg_dict[col] = 'max'
+            elif col.startswith('avg'):
+                agg_dict[col + '_weighted'] = 'sum'
+        
+        # Aggregate
+        df_grouped = df.groupby('language').agg(agg_dict)
+        
+        # Calculate final weighted averages and restore column names
+        for col in avg_cols:
+            if col + '_weighted' in df_grouped.columns:
+                # Avoid division by zero
+                df_grouped[col] = df_grouped[col + '_weighted'] / df_grouped['mention_count'].replace(0, 1)
+                df_grouped.drop(columns=[col + '_weighted'], inplace=True) # Cleanup helper col
+
+        # Determine output columns (filter out intermediate ones if any remain and ensure order)
+        # Note: agg_dict keys were STATS_COLS + weighted cols, but we drop weighted cols.
+        # We need to ensure we have all STATS_COLS in correct order.
+        df_grouped = df_grouped[STATS_COLS]
         df_grouped = df_grouped.round(2)
         
         table_html = df_grouped.to_html(classes='data-table', border=0)
