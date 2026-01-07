@@ -55,9 +55,9 @@ module "spark-jobs" {
   schema_registry_url = module.schema-registry.registry_url
   gdelt_mentions_topic = module.source-gdelt.mentions_topic_name
   gdelt_exports_topic = module.source-gdelt.export_topic_name
-  matches_topic = module.embedder.matches_topic_name
   wikimedia_schema_artifact_id = module.schema-registry.wikimedia_schema_artifact_id
-  depends_on = [module.spark, module.kafka, module.source-wikimedia, module.source-gdelt, module.schema-registry]
+  qdrant_url = module.vectordb.qdrant_url
+  depends_on = [module.spark, module.kafka, module.source-wikimedia, module.source-gdelt, module.schema-registry, module.vectordb]
 }
 
 module "monitoring-stack" {
@@ -77,18 +77,6 @@ module "logging-stack" {
 
 module "vectordb" {
   source    = "./modules/vectordb-qdrant"
-}
-
-module "embedder" {
-  source = "./modules/embedder"
-  kafka_bootstrap_servers = module.kafka.bootstrap_servers
-  schema_registry_url = module.schema-registry.registry_url
-  qdrant_url = module.vectordb.qdrant_url
-  wikimedia_topic_name = module.source-wikimedia.topic_name
-  gdelt_exports_topic_name = module.source-gdelt.export_topic_name
-  cluster_name = module.kafka.cluster_name
-  kafka-topic-namespace = module.kafka.namespace
-  depends_on = [module.kafka, module.schema-registry, module.vectordb, module.source-gdelt, module.source-wikimedia]
 } 
 
 module "app" {

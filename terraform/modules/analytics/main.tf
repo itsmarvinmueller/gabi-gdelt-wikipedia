@@ -2,6 +2,7 @@ locals {
   registry_secret_name = "docker-registry-secret"
   mentions_stats_topic = "stats.gdelt.mentions"
   matches_stats_topic = "stats.matches"
+  matches_topic_name = "data.matches"
 }
 
 resource "kubernetes_secret" "docker-registry" {
@@ -49,6 +50,44 @@ resource "kubectl_manifest" "spark-wikimedia-etl-job" {
 
   depends_on = [
     kubernetes_config_map.spark-wikimedia-etl-script, kubernetes_secret.docker-registry
+  ]
+}
+
+resource "kubernetes_config_map" "embedder-script" {
+  metadata {
+    name      = "embedder-script"
+    namespace = var.namespace
+  }
+  data = {
+    "processor.py" = file("${path.module}/pyspark/embedder.py")
+  }
+}
+
+resource "kubectl_manifest" "wiki-gdelt-matches-topic" {
+  yaml_body = templatefile("${path.module}/manifests/kafka-topic.yaml", {
+    namespace = var.kafka-topic-namespace
+    cluster_name = var.cluster_name
+    topic_name = local.matches_topic_name
+  })
+}
+
+resource "kubectl_manifest" "embedder-job" {
+  yaml_body = templatefile("${path.module}/manifests/embedder-job.yaml", {
+    namespace = var.namespace,
+    config_map_name = kubernetes_config_map.embedder-script.metadata[0].name,
+    spark_image_url = var.spark_image,
+    secret_name = local.registry_secret_name,
+
+    kafka_bootstrap_servers = var.kafka_bootstrap_server
+    schema_registry_url = var.schema_registry_url
+    matches_topic_name = local.matches_topic_name
+    wikimedia_topic_name = var.wikimedia_topic_clean
+    gdelt_exports_topic_name = var.gdelt_exports_topic
+    qdrant_url = var.qdrant_url
+  })
+
+  depends_on = [
+    kubernetes_config_map.embedder-script, kubernetes_secret.docker-registry
   ]
 }
 
@@ -115,7 +154,7 @@ resource "kubectl_manifest" "spark-matches-stats-job" {
 
     kafka_bootstrap_servers = var.kafka_bootstrap_server,
     schema_registry_compat = var.schema_registry_url,
-    matches_topic = var.matches_topic,
+    matches_topic = local.matches_topic_name,
     matches_stats_topic = local.matches_stats_topic,
     wiki_topic = var.wikimedia_topic_clean,
     gdelt_topic = var.gdelt_exports_topic

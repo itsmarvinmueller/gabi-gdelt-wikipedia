@@ -1,0 +1,78 @@
+apiVersion: "sparkoperator.k8s.io/v1beta2"
+kind: SparkApplication
+metadata:
+  name: embedder-job
+  namespace: ${namespace}
+spec:
+  type: Python
+  pythonVersion: "3"
+  mode: cluster
+  image: ${spark_image_url}
+  imagePullPolicy: Always
+
+  imagePullSecrets:
+    - ${secret_name}
+  
+  mainApplicationFile: "local:///app/processor.py"
+  sparkVersion: "4.0.0"
+  
+  restartPolicy:
+    type: OnFailure
+    onFailureRetries: 5
+
+  driver:
+    cores: 1
+    coreRequest: "500m"
+    coreLimit: "1200m"
+    memory: "512m"
+    serviceAccount: spark-operator-spark
+    env:
+      - name: KAFKA_BOOTSTRAP
+        value: "${kafka_bootstrap_servers}"
+      - name: SCHEMA_REGISTRY_COMPAT
+        value: "${schema_registry_url}"
+      - name: QDRANT_URL
+        value: "${qdrant_url}"
+      - name: WIKIMEDIA_TOPIC
+        value: "${wikimedia_topic_name}"
+      - name: GDELT_TOPIC
+        value: "${gdelt_exports_topic_name}"
+      - name: MATCHES_TOPIC
+        value: "${matches_topic_name}"
+      - name: HF_HOME 
+        value: "/opt/model_cache"
+    volumeMounts:
+      - name: script-vol
+        mountPath: /app
+
+  executor:
+    cores: 2
+    instances: 1
+    memory: "5g"
+    env:
+      - name: KAFKA_BOOTSTRAP
+        value: "${kafka_bootstrap_servers}"
+      - name: SCHEMA_REGISTRY_COMPAT
+        value: "${schema_registry_url}"
+      - name: QDRANT_URL
+        value: "${qdrant_url}"
+      - name: WIKIMEDIA_TOPIC
+        value: "${wikimedia_topic_name}"
+      - name: GDELT_TOPIC
+        value: "${gdelt_exports_topic_name}"
+      - name: MATCHES_TOPIC
+        value: "${matches_topic_name}"
+      - name: HF_HOME 
+        value: "/opt/model_cache"
+      - name: OMP_NUM_THREADS
+        value: "2"
+      - name: MKL_NUM_THREADS
+        value: "2"
+    volumeMounts:
+      - name: script-vol
+        mountPath: /app
+
+  volumes:
+    - name: script-vol
+      configMap:
+        name: ${config_map_name}

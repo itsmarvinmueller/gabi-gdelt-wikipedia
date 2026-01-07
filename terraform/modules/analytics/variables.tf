@@ -63,12 +63,12 @@ variable "gdelt_exports_topic" {
   type = string
 }
 
-variable "matches_topic" {
-  description = "The Kafka topic for matches."
+variable "wikimedia_schema_artifact_id" {
+  description = "The schema artifact ID for Wikimedia data."
   type = string
 }
 
-variable "wikimedia_schema_artifact_id" {
-  description = "The schema artifact ID for Wikimedia data."
+variable "qdrant_url" {
+  description = "The URL for the Qdrant vector database."
   type = string
 }
