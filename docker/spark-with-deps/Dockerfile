@@ -17,7 +17,7 @@ RUN pip3 install --upgrade pip
 RUN pip3 install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
 RUN pip3 install --no-cache-dir -r /tmp/requirements.txt 
 
-ENV HF_HOME=/app/model_cache
+ENV HF_HOME=/opt/model_cache
 
 RUN mkdir -p ${HF_HOME} && \
     chmod -R 777 ${HF_HOME}
