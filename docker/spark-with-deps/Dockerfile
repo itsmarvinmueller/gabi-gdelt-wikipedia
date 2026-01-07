@@ -17,6 +17,15 @@ RUN pip3 install --upgrade pip
 RUN pip3 install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
 RUN pip3 install --no-cache-dir -r /tmp/requirements.txt 
 
+ENV HF_HOME=/app/model_cache
+
+RUN mkdir -p ${HF_HOME} && \
+    chmod -R 777 ${HF_HOME}
+
+RUN python3 -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+
+RUN chmod -R 777 ${HF_HOME}
+
 WORKDIR /opt/spark/jars
 
 COPY packages.txt /tmp/packages.txt
