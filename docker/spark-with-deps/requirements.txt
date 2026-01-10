@@ -5,3 +5,4 @@ fastavro
 pandas
 pyarrow
 requests
+redis
