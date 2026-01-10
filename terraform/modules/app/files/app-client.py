@@ -24,24 +24,46 @@ HTML_TEMPLATE = """
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Language Stats Viewer</title>
+    <title>GABI-GDELT-WIKIPEDIA</title>
+    <!-- Use Bootstrap for quick layout matching the wireframe -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         body {
-            font-family: Arial, sans-serif;
-            margin: 20px;
-            background-color: #f5f5f5;
-        }
-        h1 {
-            color: #333;
-        }
-        .stats-container {
-            background-color: white;
+            background-color: #f8f9fa;
             padding: 20px;
-            border-radius: 5px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-            overflow-x: auto;
-            margin-bottom: 20px;
+        }
+        .header-title {
+            text-align: center;
+            font-weight: bold;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+        }
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            height: 100%;
+        }
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #000;
+        }
+        .stat-label {
+            color: #666;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+        }
+        .content-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            margin-top: 30px;
+            min-height: 400px;
         }
         .chart-container {
             background-color: white;
@@ -49,70 +71,169 @@ HTML_TEMPLATE = """
             border-radius: 5px;
             box-shadow: 0 2px 5px rgba(0,0,0,0.1);
             margin-bottom: 20px;
-            display: none;
+            display: none; /* Hidden by default */
+        }
+        .controls-row {
+            margin-bottom: 20px;
+        }
+        /* Sticky Scrollbar Fix: Constrain height */
+        .table-responsive {
+            max-height: 70vh;
+            overflow: auto;
+            position: relative;
         }
         table {
-            border-collapse: collapse;
             width: 100%;
             font-size: 0.9em;
-        }
-        th, td {
-            text-align: left;
-            padding: 12px;
-            border-bottom: 1px solid #ddd;
+            border-collapse: separate; /* Crucial for sticky headers/cols */
+            border-spacing: 0;
         }
         th {
-            background-color: #0066cc;
-            color: white;
+            cursor: pointer;
             position: sticky;
             top: 0;
-            cursor: pointer;
+            background-color: #f8f9fa;
+            z-index: 10;
+            box-shadow: 0 1px 0 #dee2e6; /* Border replacement */
         }
         th:hover {
-            background-color: #004c99;
+            background-color: #e9ecef;
         }
-        tr:hover {
-            background-color: #f5f5f5;
+        
+        /* Sticky First Column */
+        th:first-child, td:first-child {
+            position: sticky;
+            left: 0;
+            background-color: #fff;
+            z-index: 5;
+            border-right: 1px solid #dee2e6;
         }
-        .metadata {
-            background-color: #e3f2fd;
-            padding: 10px;
-            margin-bottom: 20px;
-            border-radius: 5px;
+        /* Fix Z-index for top-left intersection */
+        th:first-child {
+            z-index: 20;
+            background-color: #f8f9fa;
+        }
+        /* Keep striping on sticky column if possible, otherwise white */
+        .table-striped > tbody > tr:nth-of-type(odd) > td:first-child {
+             background-color: #f2f2f2; /* Bootstrap default var(--bs-table-striped-bg) approx */
         }
     </style>
 </head>
 <body>
-    <h1>Language Statistics</h1>
-    <div class="metadata">
-        <p><strong>Total Events Processed:</strong> {{ total_events }}</p>
-        <p><strong>Last Updated:</strong> {{ timestamp }}</p>
-        <p><em>Click on a column header to visualize the data.</em></p>
+    <div class="container-fluid">
+        <h1 class="header-title">GABI-GDELT-WIKIPEDIA</h1>
+
+        <!-- Statistics Row -->
+        <div class="row g-4 mb-4">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-value">{{ stats.gdelt_events_count }}</div>
+                    <div class="stat-label"># gdelt events</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-value">{{ stats.avg_goldstein }}</div>
+                    <div class="stat-label">avg Goldstein</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-value">{{ stats.wiki_changes_count }}</div>
+                    <div class="stat-label"># matches</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-value">{{ stats.matches_count }}</div>
+                    <div class="stat-label"># events with matches</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="content-container">
+            <div class="controls-row">
+                <form method="get" action="/" class="d-flex align-items-center" style="max-width: 300px;">
+                    <select name="view" class="form-select" onchange="this.form.submit()">
+                        <option value="all_events" {% if current_view == 'all_events' %}selected{% endif %}>All events</option>
+                        <option value="matches_only" {% if current_view == 'matches_only' %}selected{% endif %}>Only events that were matches with wikipedia</option>
+                        <option value="by_lang" {% if current_view == 'by_lang' %}selected{% endif %}>Matches aggregated via lang</option>
+                        <option value="by_base_code" {% if current_view == 'by_base_code' %}selected{% endif %}>Matches aggregated via base event code</option>
+                    </select>
+                </form>
+            </div>
+
+            <div class="chart-container" id="chartContainer">
+                <canvas id="statsChart"></canvas>
+            </div>
+
+            <div class="table-responsive">
+                {% if table_html %}
+                    {{ table_html | safe }}
+                {% else %}
+                    <p class="text-center text-muted">No data available.</p>
+                {% endif %}
+            </div>
+        </div>
     </div>
 
-    <div class="chart-container" id="chartContainer">
-        <canvas id="statsChart"></canvas>
+    <!-- Drilldown Modal -->
+    <div class="modal fade" id="drilldownModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="drilldownModalLabel">Group Details</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="table-responsive">
+                <table class="table table-sm table-striped" id="drilldownTable">
+                    <thead>
+                        <tr>
+                            <th>Event ID</th>
+                            <th>Base Code</th>
+                            <th>Text</th>
+                            <th>Goldstein</th>
+                            <th>Matches</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- JS will populate -->
+                    </tbody>
+                </table>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div class="stats-container">
-        {% if table_html %}
-            {{ table_html | safe }}
-        {% else %}
-            <p>No data available or processed.</p>
-        {% endif %}
-    </div>
-
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         const chartData = {{ chart_data | safe }};
+        const allEvents = {{ all_events_json | safe }};
+        const currentView = "{{ current_view }}";
         let myChart = null;
 
         function renderChart(metric) {
             const ctx = document.getElementById('statsChart').getContext('2d');
             document.getElementById('chartContainer').style.display = 'block';
             
-            // Extract data
-            const labels = chartData.map(item => item.language);
-            const data = chartData.map(item => item[metric]);
+            // Extract data depending on view
+            
+            let labels = [];
+            let data = [];
+            
+            if (currentView === 'by_lang') {
+                labels = chartData.map(item => item.language);
+                data = chartData.map(item => item[metric]);
+            } else if (currentView === 'by_base_code') {
+                 labels = chartData.map(item => item.EventBaseCode);
+                 data = chartData.map(item => item[metric]);
+            } else {
+                 console.log("Charting not supported for this view");
+                 return;
+            }
 
             if (myChart) {
                 myChart.destroy();
@@ -132,29 +253,119 @@ HTML_TEMPLATE = """
                 },
                 options: {
                     responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        title: {
+                            display: true,
+                            text: metric + ' by ' + (currentView === 'by_lang' ? 'Language' : 'Base Code'),
+                            font: { size: 16 }
+                        }
+                    },
                     scales: {
                         y: {
-                            beginAtZero: true
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: metric
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: currentView === 'by_lang' ? 'Language' : 'Base Code'
+                            }
                         }
                     }
                 }
             });
             
-            // Scroll to chart
             document.getElementById('chartContainer').scrollIntoView({behavior: 'smooth'});
         }
 
         document.addEventListener('DOMContentLoaded', () => {
-             const ths = document.querySelectorAll('th');
-             ths.forEach(th => {
-                 th.addEventListener('click', () => {
-                     const metric = th.innerText.trim();
-                     // Check if metric exists in data (ignoring index col usually)
-                     if (chartData.length > 0 && (chartData[0].hasOwnProperty(metric))) {
-                         renderChart(metric);
-                     }
+             // Only enable interactions for aggregated views
+             if (currentView === 'by_lang' || currentView === 'by_base_code') {
+                 // 1. Header Click to Chart
+                 const ths = document.querySelectorAll('.content-container th');
+                 ths.forEach(th => {
+                     th.style.cursor = 'pointer';
+                     th.title = "Click to visualize";
+                     th.addEventListener('click', () => {
+                         const metric = th.innerText.trim();
+                         if (chartData.length > 0 && (chartData[0].hasOwnProperty(metric))) {
+                             renderChart(metric);
+                         }
+                     });
                  });
-             });
+
+                 // 2. Row Click to Drilldown
+                 const rows = document.querySelectorAll('.content-container table tbody tr');
+                 const modalEl = document.getElementById('drilldownModal');
+                 
+                 if (modalEl) {
+                    const modal = new bootstrap.Modal(modalEl);
+                    
+                    rows.forEach(row => {
+                         row.style.cursor = 'pointer';
+                         row.title = "Click to see details";
+                         
+                         // Add hover effect via JS or rely on CSS .table-hover
+                         
+                         row.addEventListener('click', (e) => {
+                             // Get the group key from the first cell (index)
+                             if (row.children.length === 0) return;
+                             const groupKey = row.children[0].innerText.trim();
+                             
+                             document.getElementById('drilldownModalLabel').innerText = `Details for: ${groupKey}`;
+                             
+                             let filteredEvents = [];
+                             if (currentView === 'by_lang') {
+                                 // Check if the language key exists in the event's lang_dict
+                                 filteredEvents = allEvents.filter(ev => ev.lang_dict && ev.lang_dict.hasOwnProperty(groupKey));
+                             } else if (currentView === 'by_base_code') {
+                                 filteredEvents = allEvents.filter(ev => ev.base_code == groupKey && ev.matches_count > 0);
+                             }
+                             
+                             const tbody = document.querySelector('#drilldownTable tbody');
+                             tbody.innerHTML = '';
+                             
+                             if (filteredEvents.length === 0) {
+                                 tbody.innerHTML = '<tr><td colspan="5" class="text-center">No details found.</td></tr>';
+                             } else {
+                                 // Limit to maybe 100 rows to prevent freezing if group is huge
+                                 const displayEvents = filteredEvents.slice(0, 500);
+                                 
+                                 displayEvents.forEach(ev => {
+                                     const tr = document.createElement('tr');
+                                     // Escape HTML in text to prevent XSS (basic)
+                                     const rawText = ev.text || "";
+                                     const cleanText = rawText.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                                     const shortText = cleanText.length > 100 ? cleanText.substring(0, 100) + "..." : cleanText;
+                                     
+                                     tr.innerHTML = `
+                                        <td>${ev.event_id}</td>
+                                        <td>${ev.base_code}</td>
+                                        <td title="${cleanText}">${shortText}</td>
+                                        <td>${ev.goldstein}</td>
+                                        <td>${ev.matches_count}</td>
+                                     `;
+                                     tbody.appendChild(tr);
+                                 });
+                                 
+                                 if (filteredEvents.length > 500) {
+                                     const tr = document.createElement('tr');
+                                     tr.innerHTML = `<td colspan="5" class="text-center text-muted">... and ${filteredEvents.length - 500} more events ...</td>`;
+                                     tbody.appendChild(tr);
+                                 }
+                             }
+                             
+                             modal.show();
+                         });
+                    });
+                 }
+             }
         });
     </script>
 </body>
@@ -182,122 +393,224 @@ FILL_ZERO_COLS = [
 ]
 
 
+# Helper to process valid float or default
+def get_float(val, default=0.0):
+    try:
+        return float(val)
+    except:
+        return default
+
 @app.route('/')
 def index():
     try:
         keys = redis_client.keys('*')
         
-        raw_data = []
+        # 1. Parse all data first
+        events = []
         for key in keys:
             try:
                 val_str = redis_client.get(key)
-                if not val_str:
-                    continue
-                    
+                if not val_str: continue
                 val = json.loads(val_str)
                 
-                if "lang_dict" not in val or not val["lang_dict"]:
+                # Filter out entries without a valid base code
+                base_code = val.get("base_event_code", val.get("event_base_code", "UNKNOWN"))
+                if not base_code or base_code == "UNKNOWN":
                     continue
-                
+
+                # Fill zeros
                 for col in FILL_ZERO_COLS:
                     if col not in val or val[col] is None or val[col] == "":
                          val[col] = 0
                 
-                lang_dict = val["lang_dict"]
-                
-                row_base = {}
+                # Extract basic stats
+                row_stats = {}
                 for col in STATS_COLS:
-                    row_base[col] = val.get(col, 0)
-                
-                for lang in lang_dict.keys():
-                    new_row = row_base.copy()
-                    new_row['language'] = lang
-                    raw_data.append(new_row)
-                    
+                    row_stats[col] = val.get(col, 0)
+
+                # Extract Meta
+                event_obj = {
+                    "event_id": key,
+                    "text": val.get("text", ""),
+                    "goldstein": get_float(val.get("goldstein_scale", val.get("golstein_scale", 0.0))),
+                    "base_code": val.get("base_event_code", val.get("event_base_code", "UNKNOWN")),
+                    "matches_count": val.get("matches_count", 0),
+                    "lang_dict": val.get("lang_dict", {}),
+                    "stats": row_stats,
+                }
+                events.append(event_obj)
             except Exception as e:
-                print(f"Error processing key {key}: {e}")
-                continue
+                print(f"Skipping key {key}: {e}")
 
-        if not raw_data:
-            return render_template_string(
-                HTML_TEMPLATE,
-                table_html="<p>No valid data found.</p>",
-                total_events=0,
-                timestamp=datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                chart_data="[]"
-            )
-
-        df = pd.DataFrame(raw_data)
+        # 2. Calculate Top Level Stats
+        stats = {
+            "gdelt_events_count": len(events),
+            "avg_goldstein": 0,
+            "wiki_changes_count": 0,
+            "matches_count": 0
+        }
         
-        # Prepare for weighted averages
-        avg_cols = [c for c in STATS_COLS if c.startswith('avg_')]
-        for col in avg_cols:
-            df[col + '_weighted'] = df[col] * df['mention_count']
-
-        # Define aggregation dictionary
-        agg_dict = {}
-        for col in STATS_COLS:
-            if col == 'mention_count':
-                agg_dict[col] = ['sum', 'min', 'max', 'mean']
-            elif col.endswith('_count'):
-                agg_dict[col] = 'sum'
-            elif col.startswith('min'):
-                agg_dict[col] = 'min'
-            elif col.startswith('max'):
-                agg_dict[col] = 'max'
-            elif col.startswith('avg'):
-                agg_dict[col + '_weighted'] = 'sum'
+        total_goldstein = 0
+        goldstein_count = 0
         
-        # Aggregate
-        df_grouped = df.groupby('language').agg(agg_dict)
+        for e in events:
+            # Goldstein
+            g = e["goldstein"]
+            if g != 0.0:
+                total_goldstein += g
+                goldstein_count += 1
+            
+            m_count = e["matches_count"]
+            if m_count > 0:
+                stats["matches_count"] += 1
+                stats["wiki_changes_count"] += m_count
+        
+        if goldstein_count > 0:
+            stats["avg_goldstein"] = round(total_goldstein / goldstein_count, 2)
+        else:
+            stats["avg_goldstein"] = 0.0
 
-        # Flatten MultiIndex columns
-        flat_cols = []
-        for col, agg in df_grouped.columns:
-            if col == 'mention_count':
-                if agg == 'sum':
-                    flat_cols.append('mention_count')
-                elif agg == 'mean':
-                    flat_cols.append('avg_mention_count')
+        # 3. View Handling
+        from flask import request
+        view = request.args.get('view', 'all_events')
+        
+        df_for_table = pd.DataFrame()
+        chart_data = [] # List of dicts
+        
+        # Helper for aggregation
+        def aggregate_df(df_in, group_col):
+            if df_in.empty: return pd.DataFrame()
+            
+            # Weighted averages prep
+            avg_cols = [c for c in STATS_COLS if c.startswith('avg_')]
+            for col in avg_cols:
+                df_in[col + '_weighted'] = df_in[col] * df_in['mention_count']
+
+            agg_dict = {}
+            for col in STATS_COLS:
+                if col == 'mention_count':
+                    agg_dict[col] = ['sum', 'min', 'max', 'mean']
+                elif col.endswith('_count'):
+                    agg_dict[col] = 'sum'
+                elif col.startswith('min'):
+                    agg_dict[col] = 'min'
+                elif col.startswith('max'):
+                    agg_dict[col] = 'max'
+                elif col.startswith('avg'):
+                    agg_dict[col + '_weighted'] = 'sum'
+            
+            df_grouped = df_in.groupby(group_col).agg(agg_dict)
+            
+            # Flatten columns
+            flat_cols = []
+            for col, agg in df_grouped.columns:
+                if col == 'mention_count':
+                    if agg == 'sum': flat_cols.append('mention_count')
+                    elif agg == 'mean': flat_cols.append('avg_mention_count')
+                    else: flat_cols.append(f"{agg}_{col}")
                 else:
-                    flat_cols.append(f"{agg}_{col}")
-            else:
-                flat_cols.append(col)
-        df_grouped.columns = flat_cols
-        
-        # Calculate final weighted averages and restore column names
-        for col in avg_cols:
-            if col + '_weighted' in df_grouped.columns:
-                # Avoid division by zero
-                df_grouped[col] = df_grouped[col + '_weighted'] / df_grouped['mention_count'].replace(0, 1)
-                df_grouped.drop(columns=[col + '_weighted'], inplace=True) # Cleanup helper col
+                    flat_cols.append(col)
+            df_grouped.columns = flat_cols
+            
+            # Finalize weighted avgs
+            for col in avg_cols:
+                if col + '_weighted' in df_grouped.columns:
+                    df_grouped[col] = df_grouped[col + '_weighted'] / df_grouped['mention_count'].replace(0, 1)
+                    df_grouped.drop(columns=[col + '_weighted'], inplace=True)
+            
+            # Sort columns
+            # Build final col list based on STATS_COLS order + extra mention cols
+            final_ordered_cols = []
+            for col in STATS_COLS:
+                final_ordered_cols.append(col)
+                if col == 'mention_count':
+                    final_ordered_cols.extend(['min_mention_count', 'max_mention_count', 'avg_mention_count'])
+            
+            existing_cols = [c for c in final_ordered_cols if c in df_grouped.columns]
+            return df_grouped[existing_cols].round(2)
 
-        # Determine output columns (filter out intermediate ones if any remain and ensure order)
-        final_cols = []
-        for col in STATS_COLS:
-            final_cols.append(col)
-            if col == 'mention_count':
-                final_cols.extend(['min_mention_count', 'max_mention_count', 'avg_mention_count'])
-        
-        # Keep only valid/existing columns in consistent order
-        df_grouped = df_grouped[[c for c in final_cols if c in df_grouped.columns]]
-        df_grouped = df_grouped.round(2)
-        
-        table_html = df_grouped.to_html(classes='data-table', border=0)
 
-        # Prepare chart data
-        chart_data = df_grouped.reset_index().to_json(orient='records')
+        if view == 'all_events' or view == 'matches_only':
+            table_rows = []
+            for e in events:
+                if view == 'matches_only' and e["matches_count"] == 0:
+                    continue
+                
+                row = {
+                    "Event ID": e["event_id"],
+                    "Text": e["text"],
+                    "Base Code": e["base_code"],
+                    "Goldstein": e["goldstein"]
+                }
+                # Add all stats
+                row.update(e["stats"])
+                table_rows.append(row)
+            
+            df_for_table = pd.DataFrame(table_rows)
+            if not df_for_table.empty:
+                df_for_table.set_index("Event ID", inplace=True)
+
+            # No chart data for raw views usually, unless we want to chart simple stats? 
+            # User requirement: "chart ... when grouping by lang ... same feature for base event code"
+            # So raw views = no chart data usually.
+        
+        elif view == 'by_lang':
+            # Flatten for languages
+            flat_rows = []
+            for e in events:
+                langs = e["lang_dict"]
+                if not langs: continue
+                # Logic from old app: replicate row for each lang
+                for lang in langs.keys():
+                    r = e["stats"].copy()
+                    r['language'] = lang
+                    flat_rows.append(r)
+            
+            df_raw = pd.DataFrame(flat_rows)
+            df_for_table = aggregate_df(df_raw, 'language')
+            # Chart Data needs 'language' as a column, currently it's index
+            if not df_for_table.empty:
+                chart_data = df_for_table.reset_index().to_dict(orient='records')
+
+        elif view == 'by_base_code':
+            # Flatten for Base Code (1:1 usually, but using same structure)
+            flat_rows = []
+            for e in events:
+                if e["matches_count"] > 0:
+                    r = e["stats"].copy()
+                    r['EventBaseCode'] = e["base_code"]
+                    flat_rows.append(r)
+            
+            df_raw = pd.DataFrame(flat_rows)
+            df_for_table = aggregate_df(df_raw, 'EventBaseCode')
+            if not df_for_table.empty:
+                chart_data = df_for_table.reset_index().to_dict(orient='records')
+
+
+        # HTML Table generation
+        if not df_for_table.empty:
+            # Add classes for styling
+            table_html = df_for_table.to_html(classes='table table-striped table-hover', border=0, float_format=lambda x: '%.2f' % x)
+        else:
+            table_html = None
 
         return render_template_string(
-            HTML_TEMPLATE,
+            HTML_TEMPLATE, 
+            stats=stats, 
             table_html=table_html,
-            total_events=len(keys),
-            timestamp=datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-            chart_data=chart_data
+            current_view=view,
+            chart_data=json.dumps(chart_data), # Pass as JSON string
+            all_events_json=json.dumps(events)
         )
-            
+
     except Exception as e:
-        return f"<h1>Error</h1><p>{str(e)}</p>"
+        import traceback
+        return f"Error: {str(e)} <br> <pre>{traceback.format_exc()}</pre>"
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)
+
+
+
+
+

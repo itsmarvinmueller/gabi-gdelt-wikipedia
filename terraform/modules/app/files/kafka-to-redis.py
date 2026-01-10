@@ -8,6 +8,7 @@ import json
 KAFKA_BROKER = os.getenv("KAFKA_BOOTSTRAP")
 MENTIONS_STATS_TOPIC = os.getenv("MENTIONS_STATS_TOPIC")
 MATCHES_STATS_TOPIC = os.getenv("MATCHES_STATS_TOPIC")
+EXPORTS_STATS_TOPIC = os.getenv("EXPORTS_STATS_TOPIC")
 REDIS_HOST = os.getenv("REDIS_HOST")
 REDIS_PORT = os.getenv("REDIS_PORT")
 REDIS_DB = os.getenv("REDIS_DB")
@@ -31,7 +32,7 @@ REDIS_CONFIG = {
 }
 
 consumer = Consumer(KAFKA_CONFIG)
-consumer.subscribe([MENTIONS_STATS_TOPIC, MATCHES_STATS_TOPIC])
+consumer.subscribe([MENTIONS_STATS_TOPIC, MATCHES_STATS_TOPIC, EXPORTS_STATS_TOPIC])
 
 redis_client = redis.Redis(**REDIS_CONFIG)
 

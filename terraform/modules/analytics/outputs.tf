@@ -7,3 +7,8 @@ output "matches_stats_topic" {
     description = "The name of the matches stats topic."
     value = local.matches_stats_topic
 }
+
+output "exports_stats_topic" {
+    description = "The name of the exports stats topic."
+    value = local.exports_stats_topic
+}

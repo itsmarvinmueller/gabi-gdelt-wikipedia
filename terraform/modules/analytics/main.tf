@@ -3,6 +3,7 @@ locals {
   mentions_stats_topic = "stats.gdelt.mentions"
   matches_stats_topic = "stats.matches"
   matches_topic_name = "data.matches"
+  exports_stats_topic = "stats.gdelt.exports"
 }
 
 resource "kubernetes_secret" "docker-registry" {
@@ -162,5 +163,41 @@ resource "kubectl_manifest" "spark-matches-stats-job" {
 
   depends_on = [
     kubernetes_config_map.spark-matches-stats-script, kubernetes_secret.docker-registry
+  ]
+}
+
+resource "kubernetes_config_map" "spark-exports-stats-script" {
+  metadata {
+    name      = "spark-exports-stats-script"
+    namespace = var.namespace
+  }
+  data = {
+    "processor.py" = file("${path.module}/pyspark/exports-stats.py")
+  }
+}
+
+resource "kubectl_manifest" "exports-stats-topic" {
+  yaml_body = templatefile("${path.module}/manifests/kafka-topic.yaml", {
+    namespace = var.kafka-topic-namespace
+    cluster_name = var.cluster_name
+    topic_name = local.exports_stats_topic
+  })
+}
+
+resource "kubectl_manifest" "spark-exports-stats-job" {
+  yaml_body = templatefile("${path.module}/manifests/exports-stats-job.yaml", {
+    namespace = var.namespace,
+    config_map_name = kubernetes_config_map.spark-exports-stats-script.metadata[0].name,
+    spark_image_url = var.spark_image,
+    secret_name = local.registry_secret_name,
+
+    kafka_bootstrap_servers = var.kafka_bootstrap_server,
+    schema_registry_compat = var.schema_registry_url,
+    gdelt_exports_topic = var.gdelt_exports_topic,
+    exports_stats_topic = local.exports_stats_topic
+  })
+
+  depends_on = [
+    kubernetes_config_map.spark-exports-stats-script, kubernetes_secret.docker-registry
   ]
 }

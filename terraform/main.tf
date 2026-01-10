@@ -84,5 +84,6 @@ module "app" {
   kafka_bootstrap_servers = module.kafka.bootstrap_servers
   mentions_stats_topic = module.spark-jobs.mentions_stats_topic
   matches_stats_topic = module.spark-jobs.matches_stats_topic
+  exports_stats_topic = module.spark-jobs.exports_stats_topic
   depends_on = [module.kafka, module.spark-jobs]
 }
