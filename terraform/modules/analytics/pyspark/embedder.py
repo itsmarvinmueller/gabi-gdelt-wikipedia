@@ -449,7 +449,6 @@ def process_partition(iterator):
         
         search_requests.append(QueryRequest(
             query=vec,
-            limit=1,
             with_payload=True,
             score_threshold=MATCH_THRESHOLD,
             filter=Filter(must=[FieldCondition(key="source", match=MatchValue(value=target_source))])
@@ -468,32 +467,32 @@ def process_partition(iterator):
             
             # --- MATCH FOUND ---
             if hits:
-                hit = hits[0]
-                # Match Objekt bauen
-                match_event = {
-                    "score": hit.score,
-                    "timestamp": str(time.time()),
-                    row.source: { # dynamischer Key "wiki" oder "gdelt"
-                        "text": row.text,
-                        "source": row.source,
-                        **json.loads(row.meta_json) # JSON string zurück zu Dict
-                    },
-                    hit.payload.get("source"): {
-                        "text": hit.payload.get("text"),
-                        "source": hit.payload.get("source"),
-                        **hit.payload
+                for hit in hits:
+                    # Match Objekt bauen
+                    match_event = {
+                        "score": hit.score,
+                        "timestamp": str(time.time()),
+                        row.source: { # dynamischer Key "wiki" oder "gdelt"
+                            "text": row.text,
+                            "source": row.source,
+                            **json.loads(row.meta_json) # JSON string zurück zu Dict
+                        },
+                        hit.payload.get("source"): {
+                            "text": hit.payload.get("text"),
+                            "source": hit.payload.get("source"),
+                            **hit.payload
+                        }
                     }
-                }
-                
-                # Fix für Avro Union Types (null handling)
-                if "wiki" not in match_event: match_event["wiki"] = None
-                if "gdelt" not in match_event: match_event["gdelt"] = None
+                    
+                    # Fix für Avro Union Types (null handling)
+                    if "wiki" not in match_event: match_event["wiki"] = None
+                    if "gdelt" not in match_event: match_event["gdelt"] = None
 
-                # Send to Kafka
-                producer.produce(
-                    topic=TOPIC_MATCHES,
-                    value=serializer(match_event, SerializationContext(TOPIC_MATCHES, MessageField.VALUE))
-                )
+                    # Send to Kafka
+                    producer.produce(
+                        topic=TOPIC_MATCHES,
+                        value=serializer(match_event, SerializationContext(TOPIC_MATCHES, MessageField.VALUE))
+                    )
 
             # --- PREPARE UPSERT ---
             points_to_upsert.append(PointStruct(
