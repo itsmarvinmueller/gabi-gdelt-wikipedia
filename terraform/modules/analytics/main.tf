@@ -201,3 +201,34 @@ resource "kubectl_manifest" "spark-exports-stats-job" {
     kubernetes_config_map.spark-exports-stats-script, kubernetes_secret.docker-registry
   ]
 }
+
+resource "kubernetes_config_map" "kafka-to-redis-script" {
+  metadata {
+    name      = "kafka-to-redis-script"
+    namespace = var.namespace
+  }
+  data = {
+    "processor.py" = file("${path.module}/pyspark/kafka-to-redis.py")
+  }
+}
+
+resource "kubectl_manifest" "kafka-to-redis-job" {
+  yaml_body = templatefile("${path.module}/manifests/kafka-to-redis-job.yaml", {
+    namespace = var.namespace,
+    config_map_name = kubernetes_config_map.kafka-to-redis-script.metadata[0].name,
+    spark_image_url = var.spark_image,
+    secret_name = local.registry_secret_name,
+
+    kafka_bootstrap_servers = var.kafka_bootstrap_server,
+    redis_host = var.redis_host
+    redis_port = var.redis_port
+    redis_db = var.redis_db
+    mentions_stats_topic = local.mentions_stats_topic
+    matches_stats_topic = local.matches_stats_topic
+    exports_stats_topic = local.exports_stats_topic
+  })
+
+  depends_on = [
+    kubernetes_config_map.kafka-to-redis-script, kubernetes_secret.docker-registry
+  ]
+}

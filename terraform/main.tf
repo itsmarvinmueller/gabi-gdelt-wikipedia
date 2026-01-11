@@ -57,7 +57,10 @@ module "spark-jobs" {
   gdelt_exports_topic = module.source-gdelt.export_topic_name
   wikimedia_schema_artifact_id = module.schema-registry.wikimedia_schema_artifact_id
   qdrant_url = module.vectordb.qdrant_url
-  depends_on = [module.spark, module.kafka, module.source-wikimedia, module.source-gdelt, module.schema-registry, module.vectordb]
+  redis_host = module.im-memory-db.redis_host
+  redis_port = module.im-memory-db.redis_port
+  redis_db = module.im-memory-db.redis_db
+  depends_on = [module.spark, module.kafka, module.source-wikimedia, module.source-gdelt, module.schema-registry, module.vectordb, module.im-memory-db]
 }
 
 module "monitoring-stack" {
@@ -76,14 +79,17 @@ module "logging-stack" {
 }
 
 module "vectordb" {
-  source    = "./modules/vectordb-qdrant"
+  source = "./modules/vectordb-qdrant"
 } 
+
+module "im-memory-db" {
+  source = "./modules/inmemdb-redis"
+}
 
 module "app" {
   source = "./modules/app"
-  kafka_bootstrap_servers = module.kafka.bootstrap_servers
-  mentions_stats_topic = module.spark-jobs.mentions_stats_topic
-  matches_stats_topic = module.spark-jobs.matches_stats_topic
-  exports_stats_topic = module.spark-jobs.exports_stats_topic
-  depends_on = [module.kafka, module.spark-jobs]
+  redis_host = module.im-memory-db.redis_host
+  redis_port = module.im-memory-db.redis_port
+  redis_db = module.im-memory-db.redis_db
+  depends_on = [module.spark-jobs, module.im-memory-db]
 }

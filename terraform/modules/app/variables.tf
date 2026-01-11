@@ -1,19 +1,14 @@
-variable "kafka_bootstrap_servers" {
-    description = "The Kafka bootstrap server address."
+variable "redis_host" {
+    description = "The hostname of the Redis server."
     type = string
 }
 
-variable "mentions_stats_topic" {
-    description = "The name of the mentions stats topic."
+variable "redis_port" {
+    description = "The port number of the Redis server."
     type = string
-}
+}   
 
-variable "matches_stats_topic" {
-    description = "The name of the matches stats topic."
-    type = string
-}
-
-variable "exports_stats_topic" {
-    description = "The name of the exports stats topic."
+variable "redis_db" {
+    description = "The Redis database number."
     type = string
 }

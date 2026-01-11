@@ -1,0 +1,74 @@
+apiVersion: "sparkoperator.k8s.io/v1beta2"
+kind: SparkApplication
+metadata:
+  name: kafka-to-redis-job
+  namespace: ${namespace}
+spec:
+  type: Python
+  pythonVersion: "3"
+  mode: cluster
+  image: ${spark_image_url}
+  imagePullPolicy: Always
+
+  imagePullSecrets:
+    - ${secret_name}
+  
+  mainApplicationFile: "local:///app/processor.py"
+  sparkVersion: "4.0.0"
+  
+  restartPolicy:
+    type: OnFailure
+    onFailureRetries: 5
+
+  driver:
+    cores: 1
+    coreRequest: "200m"
+    memory: "512m"
+    serviceAccount: spark-operator-spark
+    env:
+      - name: KAFKA_BOOTSTRAP
+        value: "${kafka_bootstrap_servers}"
+      - name: REDIS_HOST
+        value: "${redis_host}"
+      - name: REDIS_PORT
+        value: "${redis_port}"
+      - name: REDIS_DB
+        value: "${redis_db}"
+      - name: MENTIONS_STATS_TOPIC
+        value: "${mentions_stats_topic}"
+      - name: MATCHES_STATS_TOPIC
+        value: "${matches_stats_topic}"
+      - name: EXPORTS_STATS_TOPIC
+        value: "${exports_stats_topic}"
+    volumeMounts:
+      - name: script-vol
+        mountPath: /app
+
+  executor:
+    cores: 1
+    instances: 1
+    coreRequest: "500m"
+    memory: "512m"
+    env:
+      - name: KAFKA_BOOTSTRAP
+        value: "${kafka_bootstrap_servers}"
+      - name: REDIS_HOST
+        value: "${redis_host}"
+      - name: REDIS_PORT
+        value: "${redis_port}"
+      - name: REDIS_DB
+        value: "${redis_db}"
+      - name: MENTIONS_STATS_TOPIC
+        value: "${mentions_stats_topic}"
+      - name: MATCHES_STATS_TOPIC
+        value: "${matches_stats_topic}"
+      - name: EXPORTS_STATS_TOPIC
+        value: "${exports_stats_topic}"
+    volumeMounts:
+      - name: script-vol
+        mountPath: /app
+
+  volumes:
+    - name: script-vol
+      configMap:
+        name: ${config_map_name}
