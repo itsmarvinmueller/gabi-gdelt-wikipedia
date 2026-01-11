@@ -28,3 +28,8 @@ variable "spark_image" {
   description = "The image URL for the Spark image"
   type = string
 }
+
+variable "python_image" {
+  description = "The image URL for the Python image"
+  type = string
+}

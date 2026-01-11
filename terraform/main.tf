@@ -91,5 +91,9 @@ module "app" {
   redis_host = module.im-memory-db.redis_host
   redis_port = module.im-memory-db.redis_port
   redis_db = module.im-memory-db.redis_db
+  registry_base_url = var.registry_base_url
+  registry_username = var.registry_username
+  registry_token = var.registry_token
+  python_image = var.python_image
   depends_on = [module.spark-jobs, module.im-memory-db]
 }

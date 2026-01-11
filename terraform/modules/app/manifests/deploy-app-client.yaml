@@ -13,11 +13,13 @@ spec:
       labels:
         app: app-client-service
     spec:
+      imagePullSecrets:
+        - name: ${secret_name}
       containers:
         - name: app-client
-          image: python:3.9-slim
+          image: ${python_image}
           command: ["/bin/sh", "-c"]
-          args: ["pip install -r /app/requirements.txt && python -u /app/app-client.py"]
+          args: ["python -u /app/app-client.py"]
           env:
             - name: REDIS_HOST
               value: "${redis_host}"
