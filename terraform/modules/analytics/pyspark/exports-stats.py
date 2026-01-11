@@ -333,7 +333,7 @@ CAMEO_EVENTS = {
 
 # Spark Session erstellen
 spark = SparkSession.builder \
-    .appName("ExportsStats") \
+    .appName("Exports-Stats") \
     .getOrCreate()
 spark.sparkContext.setLogLevel("WARN")
 

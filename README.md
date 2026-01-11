@@ -22,7 +22,7 @@ See [this](https://github.com/kubeflow/spark-operator/issues/1132#issuecomment-2
 ## Usful Commands for the Deployment
 To start a minikube cluster with enough ressources use the following command:
 ```
-minikube start --cpus 4 --memory 8192 --disk-size 40g --driver=hyperv
+minikube start --cpus 10 --memory 22000 --disk-size 40g --driver=hyperv
 ```
 To stop the cluster use `minikube stop` and to destroy the cluster use `minikube destroy`.
 This project uses Terraform to deploy the cluster ressources. First the providers and project need to be initilized via `terraform init`. After that you can use `terraform apply` to deploy the ressources. To destroy the ressources later on use `terraform delete`.

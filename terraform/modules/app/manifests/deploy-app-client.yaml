@@ -36,6 +36,7 @@ spec:
               mountPath: /data
       volumes:
         - name: code
-          configMap: { name: app-client-code }
+          configMap: 
+            name: ${config_map_name}
         - name: data 
           emptyDir: {} 

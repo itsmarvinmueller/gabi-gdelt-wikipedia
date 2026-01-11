@@ -20,7 +20,7 @@ WIKI_NAME = "wiki"
 
 # Spark Session erstellen
 spark = SparkSession.builder \
-    .appName("MatchesStats") \
+    .appName("Matches-Stats") \
     .getOrCreate()
 spark.sparkContext.setLogLevel("WARN")
 

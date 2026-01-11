@@ -14,7 +14,7 @@ TOPIC_MENTIONS_STATS = os.getenv("MENTIONS_STATS_TOPIC")
 
 # Spark Session erstellen
 spark = SparkSession.builder \
-    .appName("MentionsStats") \
+    .appName("Mentions-Stats") \
     .getOrCreate()
 spark.sparkContext.setLogLevel("WARN")
 

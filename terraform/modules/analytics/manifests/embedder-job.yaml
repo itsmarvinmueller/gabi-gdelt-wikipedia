@@ -22,8 +22,7 @@ spec:
 
   driver:
     cores: 1
-    coreRequest: "500m"
-    coreLimit: "1200m"
+    coreRequest: "200m"
     memory: "512m"
     serviceAccount: spark-operator-spark
     env:
@@ -46,7 +45,7 @@ spec:
         mountPath: /app
 
   executor:
-    cores: 1
+    cores: 2
     instances: 1
     memory: "5g"
     env:
@@ -65,9 +64,9 @@ spec:
       - name: HF_HOME 
         value: "/opt/model_cache"
       - name: OMP_NUM_THREADS
-        value: "1"
+        value: "2"
       - name: MKL_NUM_THREADS
-        value: "1"
+        value: "2"
     volumeMounts:
       - name: script-vol
         mountPath: /app

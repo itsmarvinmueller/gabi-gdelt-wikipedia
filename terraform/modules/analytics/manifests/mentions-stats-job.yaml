@@ -22,8 +22,7 @@ spec:
 
   driver:
     cores: 1
-    coreRequest: "500m"
-    coreLimit: "1200m"
+    coreRequest: "200m"
     memory: "512m"
     serviceAccount: spark-operator-spark
     env:
@@ -42,6 +41,7 @@ spec:
   executor:
     cores: 1
     instances: 1
+    coreRequest: "500m"
     memory: "512m"
     env:
       - name: GDELT_MENTIONS_TOPIC
