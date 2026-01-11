@@ -53,3 +53,28 @@ build-spark-image:
     - changes:
         - docker/spark-with-deps/**/*
         - .gitlab/.gitlab-ci.yml
+
+build-python-image:
+  stage: build
+  
+  image: docker:${DOCKER_VERSION}
+  
+  services:
+    - docker:${DOCKER_VERSION}-dind
+
+  tags:
+    - dind
+    - docker
+
+  variables:
+    IMAGE_TAG: $CI_REGISTRY_IMAGE/python-with-deps:latest
+
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker build -t $IMAGE_TAG docker/python-with-deps/
+    - docker push $IMAGE_TAG
+
+  rules:
+    - changes:
+        - docker/python-with-deps/**/*
+        - .gitlab/.gitlab-ci.yml
