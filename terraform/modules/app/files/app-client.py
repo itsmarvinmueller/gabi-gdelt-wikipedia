@@ -126,30 +126,35 @@ HTML_TEMPLATE = """
 <body>
     <div class="container-fluid">
         <h1 class="header-title">GABI-GDELT-WIKIPEDIA</h1>
+        
+        <!-- Updates Banner -->
+        <div id="update-banner" class="alert alert-warning text-center" style="display: none; cursor: pointer;">
+            <strong>New data available!</strong> Click here to reload.
+        </div>
 
         <!-- Statistics Row -->
         <div class="row g-4 mb-4">
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="stat-value">{{ stats.gdelt_events_count }}</div>
+                    <div class="stat-value" id="stat-gdelt">{{ stats.gdelt_events_count }}</div>
                     <div class="stat-label"># gdelt events</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="stat-value">{{ stats.avg_goldstein }}</div>
+                    <div class="stat-value" id="stat-avg-gold">{{ stats.avg_goldstein }}</div>
                     <div class="stat-label">avg Goldstein</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="stat-value">{{ stats.wiki_changes_count }}</div>
+                    <div class="stat-value" id="stat-wiki">{{ stats.wiki_changes_count }}</div>
                     <div class="stat-label"># matches</div>
                 </div>
             </div>
             <div class="col-md-3">
                 <div class="stat-card">
-                    <div class="stat-value">{{ stats.matches_count }}</div>
+                    <div class="stat-value" id="stat-matches">{{ stats.matches_count }}</div>
                     <div class="stat-label"># events with matches</div>
                 </div>
             </div>
@@ -157,7 +162,7 @@ HTML_TEMPLATE = """
 
         <!-- Main Content Area -->
         <div class="content-container">
-            <div class="controls-row">
+            <div class="controls-row justify-content-between d-flex">
                 <form method="get" action="/" class="d-flex align-items-center" style="max-width: 300px;">
                     <select name="view" class="form-select" onchange="this.form.submit()">
                         <option value="all_events" {% if current_view == 'all_events' %}selected{% endif %}>All events</option>
@@ -166,13 +171,18 @@ HTML_TEMPLATE = """
                         <option value="by_base_code" {% if current_view == 'by_base_code' %}selected{% endif %}>Matches aggregated via base event code</option>
                     </select>
                 </form>
+                <div class="d-flex align-items-center">
+                    <button class="btn btn-outline-secondary btn-sm" onclick="window.location.href='/?force_refresh=1'">
+                        &#x21bb; Force Refresh
+                    </button>
+                </div>
             </div>
 
             <div class="chart-container" id="chartContainer">
                 <canvas id="statsChart"></canvas>
             </div>
 
-            <div class="table-responsive">
+            <div class="table-responsive" id="main-table-container">
                 {% if table_html %}
                     {{ table_html | safe }}
                 {% else %}
@@ -216,6 +226,9 @@ HTML_TEMPLATE = """
     <script>
         const chartData = {{ chart_data | safe }};
         const currentView = "{{ current_view }}";
+        // Stats for Polling comparison (simple check on count)
+        let initialGdeltCount = {{ stats.gdelt_events_count }};
+        
         let myChart = null;
 
         function renderChart(metric) {
@@ -286,8 +299,72 @@ HTML_TEMPLATE = """
             
             document.getElementById('chartContainer').scrollIntoView({behavior: 'smooth'});
         }
+        
+        // Functions for AJAX Pagination
+        function attachPaginationListeners() {
+             const links = document.querySelectorAll('a.ajax-link');
+             links.forEach(link => {
+                 link.addEventListener('click', function(e) {
+                     e.preventDefault();
+                     const page = this.getAttribute('data-page');
+                     loadPage(page);
+                 });
+             });
+        }
+        
+        function loadPage(page) {
+             const container = document.getElementById('main-table-container');
+             // Show loading state
+             container.style.opacity = '0.5';
+             
+             fetch(`/?view=${currentView}&page=${page}&ajax=1`)
+                 .then(response => response.json())
+                 .then(data => {
+                      // Update HTML
+                      if (data.table_html) {
+                          container.innerHTML = data.table_html;
+                      }
+                      
+                      // Update Stats (Optional, if we want live stats update on pagination, but usually pagination just slices existing data)
+                      // Ideally stats don't change just by paging, but if server re-fetched data they might.
+                      // Let's rely on polling for stat updates to avoid jumping numbers during pagination.
+                      
+                      container.style.opacity = '1';
+                      // Re-attach listeners to new buttons
+                      attachPaginationListeners();
+                      // Scroll to top of table
+                      container.scrollIntoView({behavior: 'smooth'});
+                 })
+                 .catch(err => {
+                      console.error('Pagination error', err);
+                      container.style.opacity = '1';
+                      alert("Failed to load page. Please try refreshing.");
+                 });
+        }
+
+        // Updates Polling
+        function checkForUpdates() {
+             fetch('/api/status')
+                 .then(res => res.json())
+                 .then(data => {
+                      // Check if count changed significantly or just increased
+                      // Note: dbsize might fluctuate slightly due to temp keys, but for this app it's a good proxy
+                      if (data.count && Math.abs(data.count - initialGdeltCount) > 5) {
+                          const banner = document.getElementById('update-banner');
+                          banner.style.display = 'block';
+                          banner.onclick = () => window.location.href = '/?force_refresh=1';
+                      }
+                 })
+                 .catch(err => console.log("Update check failed", err));
+        }
 
         document.addEventListener('DOMContentLoaded', () => {
+             // 0. Attach Pagination
+             attachPaginationListeners();
+             
+             // 0. Start Polling (every 30s)
+             setInterval(checkForUpdates, 30000);
+
              // Only enable interactions for aggregated views
              if (currentView === 'by_lang' || currentView === 'by_base_code') {
                  // 1. Header Click to Chart
@@ -412,10 +489,10 @@ CACHE = {
 }
 CACHE_TTL = 30 # seconds
 
-def fetch_events_batch(limit=None):
+def fetch_events_batch(limit=None, force_refresh=False):
     now = datetime.now().timestamp()
     # Simple TTL Cache
-    if CACHE["events"] and (now - CACHE["timestamp"] < CACHE_TTL):
+    if not force_refresh and CACHE["events"] and (now - CACHE["timestamp"] < CACHE_TTL):
         return CACHE["events"]
 
     events = []
@@ -492,6 +569,15 @@ def _process_batch(keys, events_list):
 
 
 
+@app.route('/api/status')
+def get_status():
+    try:
+        # Just use dbsize as a proxy for "something changed"
+        count = redis_client.dbsize()
+        return jsonify({"count": count})
+    except:
+        return jsonify({"count": 0})
+
 @app.route('/api/details')
 def get_details():
     view = request.args.get('view', 'all_events')
@@ -510,8 +596,9 @@ def get_details():
 @app.route('/')
 def index():
     try:
+        force_refresh = request.args.get('force_refresh', '0') == '1'
         # Use Cached/Batched fetch
-        events = fetch_events_batch(limit=MAX_EVENTS_LIMIT)
+        events = fetch_events_batch(limit=MAX_EVENTS_LIMIT, force_refresh=force_refresh)
         
         # 2. Calculate Top Level Stats
         stats = {
@@ -702,28 +789,33 @@ def index():
                  pagination_html = '<nav aria-label="Page navigation"><ul class="pagination justify-content-center">'
                  
                  # Prev
-                 if page > 1:
-                     pagination_html += f'<li class="page-item"><a class="page-link" href="/?view={view}&page={page-1}">Previous</a></li>'
-                 else:
-                     pagination_html += f'<li class="page-item disabled"><span class="page-link">Previous</span></li>'
+                 prev_class = "disabled" if page <= 1 else ""
+                 prev_page = page - 1 if page > 1 else 1
+                 # Use data attributes for JS
+                 pagination_html += f'<li class="page-item {prev_class}"><a class="page-link ajax-link" href="#" data-page="{prev_page}">Previous</a></li>'
                  
                  # Page Info
                  pagination_html += f'<li class="page-item disabled"><span class="page-link">Page {page} of {total_pages} ({total_items} items)</span></li>'
 
                  # Next
-                 if page < total_pages:
-                     pagination_html += f'<li class="page-item"><a class="page-link" href="/?view={view}&page={page+1}">Next</a></li>'
-                 else:
-                     pagination_html += f'<li class="page-item disabled"><span class="page-link">Next</span></li>'
+                 next_class = "disabled" if page >= total_pages else ""
+                 next_page = page + 1 if page < total_pages else total_pages
+                 pagination_html += f'<li class="page-item {next_class}"><a class="page-link ajax-link" href="#" data-page="{next_page}">Next</a></li>'
                  
                  pagination_html += '</ul></nav>'
                  
-                 table_html = summary_html + pagination_html + table_html + pagination_html
+                 table_html = summary_html + pagination_html + f'<div id="table-content">{table_html}</div>' + pagination_html
             else:
-                 table_html = summary_html + table_html
+                 table_html = summary_html + f'<div id="table-content">{table_html}</div>'
 
         else:
             table_html = None
+
+        if request.args.get('ajax') == '1':
+             return jsonify({
+                 "table_html": table_html,
+                 "stats": stats
+             })
 
         return render_template_string(
             HTML_TEMPLATE, 
