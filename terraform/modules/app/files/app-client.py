@@ -600,13 +600,26 @@ def index():
 
         if view == 'all_events' or view == 'matches_only':
             table_rows = []
-            # Pagination for display: only show first 100 of the sample to avoid huge HTML
-            display_limit = 100
-            count = 0
-            for e in events:
-                if view == 'matches_only' and e["matches_count"] == 0:
-                    continue
+            
+            # Pagination logic
+            page = request.args.get('page', 1, type=int)
+            per_page = 100
+            
+            # Filter events first
+            filtered_events_for_table = []
+            if view == 'matches_only':
+                filtered_events_for_table = [e for e in events if e["matches_count"] > 0]
+            else:
+                filtered_events_for_table = events
                 
+            total_items = len(filtered_events_for_table)
+            start_idx = (page - 1) * per_page
+            end_idx = start_idx + per_page
+            
+            # Slice for current page
+            page_items = filtered_events_for_table[start_idx:end_idx]
+            
+            for e in page_items:
                 row = {
                     "Event ID": e["event_id"],
                     "Text": e["text"],
@@ -616,18 +629,18 @@ def index():
                 # Add all stats
                 row.update(e["stats"])
                 table_rows.append(row)
-                
-                count += 1
-                if count >= display_limit:
-                    break
             
             df_for_table = pd.DataFrame(table_rows)
             if not df_for_table.empty:
                 df_for_table.set_index("Event ID", inplace=True)
 
+            # No chart data for raw views usually, unless we want to chart simple stats? 
+            # User requirement: "chart ... when grouping by lang ... same feature for base event code"
+            # So raw views = no chart data usually.
         
         elif view == 'by_lang':
             # Flatten for languages
+            pass # Logic below handles flattened rows
             flat_rows = []
             for e in events:
                 langs = e["lang_dict"]
@@ -643,9 +656,14 @@ def index():
             # Chart Data needs 'language' as a column, currently it's index
             if not df_for_table.empty:
                 chart_data = df_for_table.reset_index().to_dict(orient='records')
+            
+            # No pagination for aggregated views needed usually as row count is small (langs)
+            total_items = 0 
+            page = 1
+            per_page = 1000
 
         elif view == 'by_base_code':
-            # Flatten for Base Code (1:1 usually, but using same structure)
+             # Flatten for Base Code
             flat_rows = []
             for e in events:
                 if e["matches_count"] > 0:
@@ -657,17 +675,51 @@ def index():
             df_for_table = aggregate_df(df_raw, 'EventBaseCode')
             if not df_for_table.empty:
                 chart_data = df_for_table.reset_index().to_dict(orient='records')
+            
+            # No pagination for aggregated views
+            total_items = 0
+            page = 1
+            per_page = 1000
 
 
         # HTML Table generation
         if not df_for_table.empty:
             # Add classes for styling
             table_html = df_for_table.to_html(classes='table table-striped table-hover', border=0, float_format=lambda x: '%.2f' % x)
-            # Add warning about sampling
+            
+            # Add warning about sampling + Pagination Controls
+            summary_html = ""
             if MAX_EVENTS_LIMIT:
-                 table_html = f'<div class="alert alert-info py-1">Displaying sample (max {MAX_EVENTS_LIMIT} analyzed, top 100 shown in table)</div>' + table_html
+                 summary_html += f'<div class="alert alert-info py-1">Analysis based on sample (max {MAX_EVENTS_LIMIT}). </div>'
             else:
-                 table_html = f'<div class="alert alert-info py-1">Displaying all {len(events)} analyzed events (top 100 shown in table)</div>' + table_html
+                 summary_html += f'<div class="alert alert-info py-1">Analysis based on all {len(events)} events. </div>'
+            
+            if (view == 'all_events' or view == 'matches_only') and total_items > per_page:
+                 total_pages = (total_items + per_page - 1) // per_page
+                 
+                 pagination_html = '<nav aria-label="Page navigation"><ul class="pagination justify-content-center">'
+                 
+                 # Prev
+                 if page > 1:
+                     pagination_html += f'<li class="page-item"><a class="page-link" href="/?view={view}&page={page-1}">Previous</a></li>'
+                 else:
+                     pagination_html += f'<li class="page-item disabled"><span class="page-link">Previous</span></li>'
+                 
+                 # Page Info
+                 pagination_html += f'<li class="page-item disabled"><span class="page-link">Page {page} of {total_pages} ({total_items} items)</span></li>'
+
+                 # Next
+                 if page < total_pages:
+                     pagination_html += f'<li class="page-item"><a class="page-link" href="/?view={view}&page={page+1}">Next</a></li>'
+                 else:
+                     pagination_html += f'<li class="page-item disabled"><span class="page-link">Next</span></li>'
+                 
+                 pagination_html += '</ul></nav>'
+                 
+                 table_html = summary_html + pagination_html + table_html + pagination_html
+            else:
+                 table_html = summary_html + table_html
+
         else:
             table_html = None
 
