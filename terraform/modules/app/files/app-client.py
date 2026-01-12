@@ -94,14 +94,14 @@ HTML_TEMPLATE = """
             cursor: pointer;
             position: sticky;
             top: 0;
-            background-color: #f8f9fa;
-            z-index: 10;
-            box-shadow: 0 1px 0 #dee2e6; /* Border replacement */
+            background-color: #f8f9fa !important; /* Force opaque background */
+            z-index: 100; /* Ensure on top */
+            box-shadow: 0 1px 0 #dee2e6;
             white-space: nowrap;
             vertical-align: middle;
         }
         th:hover {
-            background-color: #e9ecef;
+            background-color: #e9ecef !important;
         }
         
         /* Sticky First Column */
@@ -109,14 +109,20 @@ HTML_TEMPLATE = """
             position: sticky;
             left: 0;
             background-color: #fff;
-            z-index: 5;
+            z-index: 50; /* Lower than header */
             border-right: 1px solid #dee2e6;
         }
         /* Fix Z-index for top-left intersection */
         th:first-child {
-            z-index: 20;
-            background-color: #f8f9fa;
+            z-index: 105; /* Highest */
+            background-color: #f8f9fa !important;
         }
+        
+        /* Align all cells directly to top to avoid centering issues on tall rows */
+        td {
+            vertical-align: top !important;
+        }
+        
         /* Keep striping on sticky column if possible, otherwise white */
         .table-striped > tbody > tr:nth-of-type(odd) > td:first-child {
              background-color: #f2f2f2; /* Bootstrap default var(--bs-table-striped-bg) approx */
