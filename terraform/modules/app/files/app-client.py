@@ -140,8 +140,9 @@ HTML_TEMPLATE = """
             display: none; /* Controlled by JS */
             position: fixed !important;
             top: 20px !important;
-            left: 50% !important;
-            transform: translateX(-50%) !important;
+            right: 20px !important;
+            left: auto !important;
+            transform: none !important;
             z-index: 9999 !important; /* Maximum visibility */
             width: auto;
             min-width: 300px;
@@ -401,7 +402,7 @@ HTML_TEMPLATE = """
                       if (data.count && initialDbSize >= 0 && Math.abs(data.count - initialDbSize) > 5) {
                           const banner = document.getElementById('update-banner');
                           banner.style.display = 'block';
-                          banner.innerHTML = `<strong>New data available!</strong> (${Math.abs(data.count - initialDbSize)} new items) Click to reload.`;
+                          banner.innerHTML = `<strong>New data available!</strong> Click to reload.`;
                           banner.onclick = () => window.location.href = '/?force_refresh=1';
                       }
                  })
