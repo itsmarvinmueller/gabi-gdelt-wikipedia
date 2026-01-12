@@ -97,6 +97,8 @@ HTML_TEMPLATE = """
             background-color: #f8f9fa;
             z-index: 10;
             box-shadow: 0 1px 0 #dee2e6; /* Border replacement */
+            white-space: nowrap;
+            vertical-align: middle;
         }
         th:hover {
             background-color: #e9ecef;
