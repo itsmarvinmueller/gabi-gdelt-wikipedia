@@ -778,11 +778,12 @@ def index():
 
 
         # HTML Table generation
+        pagination_html = ""
         if not df_for_table.empty:
             # Add classes for styling
             table_html = df_for_table.to_html(classes='table table-striped table-hover', border=0, float_format=lambda x: '%.2f' % x)
             
-            # Add warning about sampling + Pagination Controls
+            # Add warning about sampling
             summary_html = ""
             if MAX_EVENTS_LIMIT:
                  summary_html += f'<div class="alert alert-info py-1">Analysis based on sample (max {MAX_EVENTS_LIMIT}). </div>'
@@ -792,27 +793,25 @@ def index():
             if (view == 'all_events' or view == 'matches_only') and total_items > per_page:
                  total_pages = (total_items + per_page - 1) // per_page
                  
-                 pagination_html = '<nav aria-label="Page navigation"><ul class="pagination justify-content-center">'
+                 pagination_html = '<nav aria-label="Page navigation"><ul class="pagination pagination-sm mb-0">'
                  
                  # Prev
                  prev_class = "disabled" if page <= 1 else ""
                  prev_page = page - 1 if page > 1 else 1
                  # Use data attributes for JS
-                 pagination_html += f'<li class="page-item {prev_class}"><a class="page-link ajax-link" href="#" data-page="{prev_page}">Previous</a></li>'
+                 pagination_html += f'<li class="page-item {prev_class}"><a class="page-link ajax-link" href="#" data-page="{prev_page}">&laquo; Prev</a></li>'
                  
                  # Page Info
-                 pagination_html += f'<li class="page-item disabled"><span class="page-link">Page {page} of {total_pages} ({total_items} items)</span></li>'
+                 pagination_html += f'<li class="page-item disabled"><span class="page-link">Page {page} of {total_pages}</span></li>'
 
                  # Next
                  next_class = "disabled" if page >= total_pages else ""
                  next_page = page + 1 if page < total_pages else total_pages
-                 pagination_html += f'<li class="page-item {next_class}"><a class="page-link ajax-link" href="#" data-page="{next_page}">Next</a></li>'
+                 pagination_html += f'<li class="page-item {next_class}"><a class="page-link ajax-link" href="#" data-page="{next_page}">Next &raquo;</a></li>'
                  
                  pagination_html += '</ul></nav>'
-                 
-                 table_html = summary_html + pagination_html + f'<div id="table-content">{table_html}</div>' + pagination_html
-            else:
-                 table_html = summary_html + f'<div id="table-content">{table_html}</div>'
+            
+            table_html = summary_html + f'<div id="table-content">{table_html}</div>'
 
         else:
             table_html = None
@@ -820,6 +819,7 @@ def index():
         if request.args.get('ajax') == '1':
              return jsonify({
                  "table_html": table_html,
+                 "pagination_html": pagination_html,
                  "stats": stats
              })
 
@@ -827,6 +827,7 @@ def index():
             HTML_TEMPLATE, 
             stats=stats, 
             table_html=table_html,
+            pagination_html=pagination_html,
             current_view=view,
             chart_data=json.dumps(chart_data), # Pass as JSON string
             # all_events_json is removed for performance
