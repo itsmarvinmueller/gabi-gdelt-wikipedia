@@ -237,8 +237,8 @@ HTML_TEMPLATE = """
     <script>
         const chartData = {{ chart_data | safe }};
         const currentView = "{{ current_view }}";
-        // Stats for Polling comparison (simple check on count)
-        let initialGdeltCount = {{ stats.gdelt_events_count }};
+        // Stats for Polling comparison (use raw DB size for accuracy)
+        let initialDbSize = {{ initial_dbsize }};
         
         let myChart = null;
 
@@ -359,12 +359,12 @@ HTML_TEMPLATE = """
 
         // Updates Polling
         function checkForUpdates() {
-             fetch('/api/status')
+             // Add timestamp to prevent caching
+             fetch('/api/status?_=' + new Date().getTime())
                  .then(res => res.json())
                  .then(data => {
-                      // Check if count changed significantly or just increased
-                      // Note: dbsize might fluctuate slightly due to temp keys, but for this app it's a good proxy
-                      if (data.count && Math.abs(data.count - initialGdeltCount) > 5) {
+                      // Check if count changed significantly
+                      if (data.count && initialDbSize > 0 && Math.abs(data.count - initialDbSize) > 5) {
                           const banner = document.getElementById('update-banner');
                           banner.style.display = 'block';
                           banner.onclick = () => window.location.href = '/?force_refresh=1';
@@ -612,6 +612,13 @@ def get_details():
 def index():
     try:
         force_refresh = request.args.get('force_refresh', '0') == '1'
+        
+        # Get current DB size for consistent polling base
+        try:
+            current_dbsize = redis_client.dbsize()
+        except:
+            current_dbsize = 0
+
         # Use Cached/Batched fetch
         events = fetch_events_batch(limit=MAX_EVENTS_LIMIT, force_refresh=force_refresh)
         
@@ -839,6 +846,7 @@ def index():
             pagination_html=pagination_html,
             current_view=view,
             chart_data=json.dumps(chart_data), # Pass as JSON string
+            initial_dbsize=current_dbsize
             # all_events_json is removed for performance
         )
 
