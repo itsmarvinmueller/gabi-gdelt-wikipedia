@@ -96,9 +96,10 @@ HTML_TEMPLATE = """
             top: 0;
             background-color: #f8f9fa !important; /* Force opaque background */
             z-index: 100; /* Ensure on top */
-            box-shadow: 0 1px 0 #dee2e6;
+            box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.4); /* Stronger shadow to visualize sticky */
             white-space: nowrap;
             vertical-align: middle;
+            border-top: none !important; /* Fix bootstrap border issues on scroll */
         }
         th:hover {
             background-color: #e9ecef !important;
@@ -106,16 +107,23 @@ HTML_TEMPLATE = """
         
         /* Sticky First Column */
         th:first-child, td:first-child {
-            position: sticky;
-            left: 0;
+            position: sticky !important;
+            left: 0 !important;
             background-color: #fff;
             z-index: 50; /* Lower than header */
-            border-right: 1px solid #dee2e6;
+            border-right: 2px solid #dee2e6; /* Clearer separation */
+            /* Add shadow to right of first column to show it's above */
+            box-shadow: 2px 0 2px -1px rgba(0, 0, 0, 0.4); 
+            /* Clip the background to prevent transparancy leak */
+            background-clip: padding-box;
+            min-width: 120px; /* Ensure it has width to stick */
         }
         /* Fix Z-index for top-left intersection */
         th:first-child {
-            z-index: 105; /* Highest */
+            z-index: 105 !important; /* Highest */
             background-color: #f8f9fa !important;
+            /* Combine shadows: bottom (header) + right (col) */
+            box-shadow: 2px 2px 2px -1px rgba(0, 0, 0, 0.4);
         }
         
         /* Align all cells directly to top to avoid centering issues on tall rows */
@@ -364,9 +372,10 @@ HTML_TEMPLATE = """
                  .then(res => res.json())
                  .then(data => {
                       // Check if count changed significantly
-                      if (data.count && initialDbSize > 0 && Math.abs(data.count - initialDbSize) > 5) {
+                      if (data.count && initialDbSize >= 0 && Math.abs(data.count - initialDbSize) > 5) {
                           const banner = document.getElementById('update-banner');
                           banner.style.display = 'block';
+                          banner.innerText = `New data available! (${Math.abs(data.count - initialDbSize)} new items) Click to reload.`;
                           banner.onclick = () => window.location.href = '/?force_refresh=1';
                       }
                  })
@@ -742,8 +751,9 @@ def index():
                 table_rows.append(row)
             
             df_for_table = pd.DataFrame(table_rows)
-            if not df_for_table.empty:
-                df_for_table.set_index("Event ID", inplace=True)
+            # Remove set_index to keep single header
+            # if not df_for_table.empty:
+            #    df_for_table.set_index("Event ID", inplace=True)
 
             # No chart data for raw views usually, unless we want to chart simple stats? 
             # User requirement: "chart ... when grouping by lang ... same feature for base event code"
@@ -793,11 +803,38 @@ def index():
             per_page = 1000
 
 
+        if view == 'by_lang' or view == 'by_base_code':
+            # ... flatten logic ...
+            # Ensure we reset index earlier so we can just use index=False below
+            if not df_for_table.empty:
+                chart_data = df_for_table.reset_index().to_dict(orient='records')
+                # If we want the grouping col to be in the table, it must be a column
+                if df_for_table.index.name:
+                    df_for_table.reset_index(inplace=True)
+        
         # HTML Table generation
         pagination_html = ""
         if not df_for_table.empty:
+            # Fix: Pandas often creates a second header row for the Index Name if we set the index.
+            # Instead, we should reset the index (if needed) and treat everything as columns, 
+            # then render with index=False to get a crisp single-row header.
+            
+            # If Event ID is the index, reset it so it becomes a column again
+            if df_for_table.index.name == "Event ID":
+                 df_for_table.reset_index(inplace=True)
+            
+            # If it's the other views where index might be language or EventBaseCode
+            if df_for_table.index.name in ['language', 'EventBaseCode']:
+                 df_for_table.reset_index(inplace=True)
+
             # Add classes for styling
-            table_html = df_for_table.to_html(classes='table table-striped table-hover', border=0, float_format=lambda x: '%.2f' % x)
+            # index=False prevents the extra index columns/rows
+            table_html = df_for_table.to_html(
+                classes='table table-striped table-hover', 
+                border=0, 
+                index=False,
+                float_format=lambda x: '%.2f' % x
+            )
             
             # Add warning about sampling
             summary_html = ""
@@ -806,12 +843,14 @@ def index():
             else:
                  summary_html += f'<div class="alert alert-info py-1">Analysis based on all {len(events)} events. </div>'
             
-            if (view == 'all_events' or view == 'matches_only') and total_items > per_page:
-                 total_pages = (total_items + per_page - 1) // per_page
-                 
-                 pagination_html = '<nav aria-label="Page navigation"><ul class="pagination pagination-sm mb-0">'
-                 
-                 # Prev
+            if (view == 'all_events' or view == 'matches_only'):
+                 # Ensure 'Event ID' was set as index previously for logic, but for simple display we just need rows.
+                 # The previous block set table_rows with "Event ID" explicitly. 
+                 # So df_for_table just has it as a column if we didn't set_index.
+                 # Let's remove the set_index call in the view logic above to be clean.
+                 pass
+
+            # ... existing pagination logic ...
                  prev_class = "disabled" if page <= 1 else ""
                  prev_page = page - 1 if page > 1 else 1
                  # Use data attributes for JS
