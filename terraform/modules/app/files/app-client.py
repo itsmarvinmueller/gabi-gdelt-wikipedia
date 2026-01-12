@@ -375,7 +375,7 @@ HTML_TEMPLATE = """
                       if (data.count && initialDbSize >= 0 && Math.abs(data.count - initialDbSize) > 5) {
                           const banner = document.getElementById('update-banner');
                           banner.style.display = 'block';
-                          banner.innerText = `New data available! (${Math.abs(data.count - initialDbSize)} new items) Click to reload.`;
+                          banner.innerHTML = `<strong>New data available!</strong> (${Math.abs(data.count - initialDbSize)} new items) Click to reload.`;
                           banner.onclick = () => window.location.href = '/?force_refresh=1';
                       }
                  })
@@ -845,12 +845,14 @@ def index():
             
             if (view == 'all_events' or view == 'matches_only'):
                  # Ensure 'Event ID' was set as index previously for logic, but for simple display we just need rows.
-                 # The previous block set table_rows with "Event ID" explicitly. 
-                 # So df_for_table just has it as a column if we didn't set_index.
-                 # Let's remove the set_index call in the view logic above to be clean.
                  pass
-
-            # ... existing pagination logic ...
+            
+            if (view == 'all_events' or view == 'matches_only') and total_items > per_page:
+                 total_pages = (total_items + per_page - 1) // per_page
+                 
+                 pagination_html = '<nav aria-label="Page navigation"><ul class="pagination pagination-sm mb-0">'
+                 
+                 # Prev
                  prev_class = "disabled" if page <= 1 else ""
                  prev_page = page - 1 if page > 1 else 1
                  # Use data attributes for JS
