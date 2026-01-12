@@ -137,18 +137,29 @@ HTML_TEMPLATE = """
         }
         
         #update-banner {
-            position: fixed;
-            top: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 2000;
-            width: 80%;
-            max-width: 600px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-            border: 2px solid #ffc107;
-            background-color: #fff3cd;
-            color: #856404;
+            display: none; /* Controlled by JS */
+            position: fixed !important;
+            top: 20px !important;
+            left: 50% !important;
+            transform: translateX(-50%) !important;
+            z-index: 9999 !important; /* Maximum visibility */
+            width: auto;
+            min-width: 300px;
+            padding: 15px 30px;
+            
+            /* Force High Contrast Visibility */
+            background-color: #ffc107 !important; /* Bright Yellow */
+            color: #000000 !important; /* Black Text */
+            border: 3px solid #000000 !important; /* Solid Thick Border */
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5) !important; /* Deep Shadow */
+            
+            border-radius: 50px; /* Pill shape */
             font-weight: bold;
+            font-size: 1.2rem;
+            text-align: center;
+            cursor: pointer;
+            opacity: 1 !important;
+            visibility: visible !important;
         }
     </style>
 </head>
@@ -156,8 +167,8 @@ HTML_TEMPLATE = """
     <div class="container-fluid">
         <h1 class="header-title">GABI-GDELT-WIKIPEDIA</h1>
         
-        <!-- Updates Banner -->
-        <div id="update-banner" class="alert alert-warning text-center" style="display: none; cursor: pointer;">
+        <!-- Updates Banner - Removed Bootstrap classes to prevent conflict -->
+        <div id="update-banner">
             <strong>New data available!</strong> Click here to reload.
         </div>
 
