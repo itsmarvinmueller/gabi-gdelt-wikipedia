@@ -135,6 +135,21 @@ HTML_TEMPLATE = """
         .table-striped > tbody > tr:nth-of-type(odd) > td:first-child {
              background-color: #f2f2f2; /* Bootstrap default var(--bs-table-striped-bg) approx */
         }
+        
+        #update-banner {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 2000;
+            width: 80%;
+            max-width: 600px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            border: 2px solid #ffc107;
+            background-color: #fff3cd;
+            color: #856404;
+            font-weight: bold;
+        }
     </style>
 </head>
 <body>
