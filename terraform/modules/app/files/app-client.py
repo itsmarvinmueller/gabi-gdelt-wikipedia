@@ -276,6 +276,49 @@ HTML_TEMPLATE = """
         let initialDbSize = {{ initial_dbsize }};
         
         let myChart = null;
+        
+        // Column descriptions for hover tooltips
+        const columnDescriptions = {
+            "Event ID": "Unique identifier for the GDELT event",
+            "Text": "Text description of the event (derived from CAMEO event code)",
+            "Base Code": "Base CAMEO event code indicating the type of event",
+            "Goldstein": "Goldstein scale value (-10 to +10) indicating conflict/cooperation",
+            "mention_count": "Total number of mentions in media sources",
+            "avg_time_diff": "Average time difference between event and Wikipedia edit (in seconds)",
+            "max_time_diff": "Maximum time difference between event and Wikipedia edit (in seconds)",
+            "avg_sentence_id": "Average sentence position in the article where the event was mentioned",
+            "min_sentence_id": "Earliest sentence position in the article where the event was mentioned",
+            "max_sentence_id": "Latest sentence position in the article where the event was mentioned",
+            "avg_in_raw_text": "TODO",
+            "min_in_raw_text": "TODO",
+            "max_in_raw_text": "TODO",
+            "avg_confidence": "Average confidence score of the event detection",
+            "min_confidence": "Minimum confidence score of the event detection",
+            "max_confidence": "Maximum confidence score of the event detection",
+            "avg_doc_len": "Average document length (in characters) mentioning the event",
+            "min_doc_len": "Minimum document length (in characters) mentioning the event",
+            "max_doc_len": "Maximum document length (in characters) mentioning the event",
+            "avg_doc_tone": "Average tone of documents mentioning the event (-100 to +100)",
+            "min_doc_tone": "Minimum tone of documents mentioning the event",
+            "max_doc_tone": "Maximum tone of documents mentioning the event",
+            "matches_count": "Number of Wikipedia edits matching",
+            "avg_time_to_edit": "Average time from event to Wikipedia edit (in seconds)",
+            "min_time_to_edit": "Minimum time from event to Wikipedia edit (in seconds)",
+            "max_time_to_edit": "Maximum time from event to Wikipedia edit (in seconds)",
+            "bot_count": "Number of edits made by bots",
+            "minor_count": "Number of minor edits",
+            "avg_length_diff": "Average change in article length (in characters)",
+            "min_length_diff": "Minimum change in article length (in characters)",
+            "max_length_diff": "Maximum change in article length (in characters)",
+            "avg_hit_score": "Average relevance score of the match",
+            "min_hit_score": "Minimum relevance score of the match",
+            "max_hit_score": "Maximum relevance score of the match",
+            "language": "Wikipedia language version",
+            "EventBaseCode": "CAMEO event code indicating the type of event",
+            "min_mention_count": "Minimum number of mentions in a single instance",
+            "max_mention_count": "Maximum number of mentions in a single instance",
+            "avg_mention_count": "Average number of mentions per instance"
+        };
 
         function renderChart(metric) {
             const ctx = document.getElementById('statsChart').getContext('2d');
@@ -382,6 +425,16 @@ HTML_TEMPLATE = """
                       container.style.opacity = '1';
                       // Re-attach listeners to new buttons
                       attachPaginationListeners();
+                      
+                      // Re-add tooltips to new table headers after AJAX update
+                      const allHeaders = document.querySelectorAll('table th');
+                      allHeaders.forEach(th => {
+                          const columnName = th.innerText.trim();
+                          if (columnDescriptions[columnName]) {
+                              th.title = columnDescriptions[columnName];
+                          }
+                      });
+                      
                       // Scroll to top of table
                       container.scrollIntoView({behavior: 'smooth'});
                  })
@@ -410,7 +463,16 @@ HTML_TEMPLATE = """
         }
 
         document.addEventListener('DOMContentLoaded', () => {
-             // 0. Attach Pagination
+             // 0. Add tooltips to table headers
+             const allHeaders = document.querySelectorAll('table th');
+             allHeaders.forEach(th => {
+                 const columnName = th.innerText.trim();
+                 if (columnDescriptions[columnName]) {
+                     th.title = columnDescriptions[columnName];
+                 }
+             });
+             
+             // 1. Attach Pagination
              attachPaginationListeners();
              
              // 0. Start Polling (every 30s)
