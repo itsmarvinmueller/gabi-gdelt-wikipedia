@@ -1,4 +1,4 @@
-from flask import Flask, render_template_string
+from flask import Flask, render_template_string, request, jsonify
 import redis
 import json
 from datetime import datetime
@@ -11,6 +11,8 @@ app = Flask(__name__)
 REDIS_HOST = os.getenv("REDIS_HOST")
 REDIS_PORT = os.getenv("REDIS_PORT")
 REDIS_DB = os.getenv("REDIS_DB")
+# Limit for main view performance (default to None = All events)
+MAX_EVENTS_LIMIT = os.getenv("MAX_EVENTS") # If set, use it, else None
 
 # Redis connection
 redis_client = redis.Redis(
@@ -211,7 +213,6 @@ HTML_TEMPLATE = """
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         const chartData = {{ chart_data | safe }};
-        const allEvents = {{ all_events_json | safe }};
         const currentView = "{{ current_view }}";
         let myChart = null;
 
@@ -311,57 +312,59 @@ HTML_TEMPLATE = """
                          row.style.cursor = 'pointer';
                          row.title = "Click to see details";
                          
-                         // Add hover effect via JS or rely on CSS .table-hover
-                         
                          row.addEventListener('click', (e) => {
                              // Get the group key from the first cell (index)
                              if (row.children.length === 0) return;
                              const groupKey = row.children[0].innerText.trim();
                              
                              document.getElementById('drilldownModalLabel').innerText = `Details for: ${groupKey}`;
-                             
-                             let filteredEvents = [];
-                             if (currentView === 'by_lang') {
-                                 // Check if the language key exists in the event's lang_dict
-                                 filteredEvents = allEvents.filter(ev => ev.lang_dict && ev.lang_dict.hasOwnProperty(groupKey));
-                             } else if (currentView === 'by_base_code') {
-                                 filteredEvents = allEvents.filter(ev => ev.base_code == groupKey && ev.matches_count > 0);
-                             }
-                             
                              const tbody = document.querySelector('#drilldownTable tbody');
-                             tbody.innerHTML = '';
-                             
-                             if (filteredEvents.length === 0) {
-                                 tbody.innerHTML = '<tr><td colspan="5" class="text-center">No details found.</td></tr>';
-                             } else {
-                                 // Limit to maybe 100 rows to prevent freezing if group is huge
-                                 const displayEvents = filteredEvents.slice(0, 500);
-                                 
-                                 displayEvents.forEach(ev => {
-                                     const tr = document.createElement('tr');
-                                     // Escape HTML in text to prevent XSS (basic)
-                                     const rawText = ev.text || "";
-                                     const cleanText = rawText.replace(/</g, "&lt;").replace(/>/g, "&gt;");
-                                     const shortText = cleanText.length > 100 ? cleanText.substring(0, 100) + "..." : cleanText;
-                                     
-                                     tr.innerHTML = `
-                                        <td>${ev.event_id}</td>
-                                        <td>${ev.base_code}</td>
-                                        <td title="${cleanText}">${shortText}</td>
-                                        <td>${ev.goldstein}</td>
-                                        <td>${ev.matches_count}</td>
-                                     `;
-                                     tbody.appendChild(tr);
-                                 });
-                                 
-                                 if (filteredEvents.length > 500) {
-                                     const tr = document.createElement('tr');
-                                     tr.innerHTML = `<td colspan="5" class="text-center text-muted">... and ${filteredEvents.length - 500} more events ...</td>`;
-                                     tbody.appendChild(tr);
-                                 }
-                             }
-                             
+                             tbody.innerHTML = '<tr><td colspan="5" class="text-center">Loading...</td></tr>';
                              modal.show();
+
+                             // Fetch details via AJAX
+                             fetch(`/api/details?view=${currentView}&key=${encodeURIComponent(groupKey)}`)
+                                .then(response => response.json())
+                                .then(data => {
+                                     tbody.innerHTML = '';
+                                     if (data.error) {
+                                         tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">Error: ${data.error}</td></tr>`;
+                                         return;
+                                     }
+                                     if (data.length === 0) {
+                                         tbody.innerHTML = '<tr><td colspan="5" class="text-center">No details found.</td></tr>';
+                                         return;
+                                     }
+
+                                     const displayEvents = data.slice(0, 500);
+                                     
+                                     displayEvents.forEach(ev => {
+                                         const tr = document.createElement('tr');
+                                         // Basic escaping
+                                         const rawText = ev.text || "";
+                                         const cleanText = rawText.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                                         const shortText = cleanText.length > 100 ? cleanText.substring(0, 100) + "..." : cleanText;
+                                         
+                                         tr.innerHTML = `
+                                            <td>${ev.event_id}</td>
+                                            <td>${ev.base_code}</td>
+                                            <td title="${cleanText}">${shortText}</td>
+                                            <td>${ev.goldstein}</td>
+                                            <td>${ev.matches_count}</td>
+                                         `;
+                                         tbody.appendChild(tr);
+                                     });
+                                     
+                                     if (data.length > 500) {
+                                         const tr = document.createElement('tr');
+                                         tr.innerHTML = `<td colspan="5" class="text-center text-muted">... and ${data.length - 500} more events ...</td>`;
+                                         tbody.appendChild(tr);
+                                     }
+                                })
+                                .catch(err => {
+                                    console.error(err);
+                                    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Failed to load details.</td></tr>';
+                                });
                          });
                     });
                  }
@@ -400,17 +403,58 @@ def get_float(val, default=0.0):
     except:
         return default
 
-@app.route('/')
-def index():
+# In-memory cache for performance
+CACHE = {
+    "timestamp": 0,
+    "events": []
+}
+CACHE_TTL = 30 # seconds
+
+def fetch_events_batch(limit=None):
+    now = datetime.now().timestamp()
+    # Simple TTL Cache
+    if CACHE["events"] and (now - CACHE["timestamp"] < CACHE_TTL):
+        return CACHE["events"]
+
+    events = []
+    # Use SCAN instead of KEYS for performance
     try:
-        keys = redis_client.keys('*')
+        if limit:
+            limit = int(limit)
+
+        keys_iter = redis_client.scan_iter(count=2000)
         
-        # 1. Parse all data first
-        events = []
-        for key in keys:
+        batch_keys = []
+        for key in keys_iter:
+            batch_keys.append(key)
+            
+            # Process in chunks of 1000 to keep memory/network usage smooth
+            if len(batch_keys) >= 1000:
+                 _process_batch(batch_keys, events)
+                 batch_keys = []
+
+            # Hard stop if limit is reached
+            if limit and len(events) >= limit:
+                break
+        
+        # Process remaining
+        if batch_keys and (not limit or len(events) < limit):
+            _process_batch(batch_keys, events)
+
+    except Exception as e:
+        print(f"Redis fetch error: {e}")
+    
+    CACHE["events"] = events
+    CACHE["timestamp"] = now
+    return events
+
+def _process_batch(keys, events_list):
+    if not keys: return
+    try:
+        values = redis_client.mget(keys)
+        for key, val_str in zip(keys, values):
+            if not val_str: continue
             try:
-                val_str = redis_client.get(key)
-                if not val_str: continue
                 val = json.loads(val_str)
                 
                 # Filter out entries without a valid base code
@@ -421,7 +465,7 @@ def index():
                 # Fill zeros
                 for col in FILL_ZERO_COLS:
                     if col not in val or val[col] is None or val[col] == "":
-                         val[col] = 0
+                        val[col] = 0
                 
                 # Extract basic stats
                 row_stats = {}
@@ -433,15 +477,40 @@ def index():
                     "event_id": key,
                     "text": val.get("text", ""),
                     "goldstein": get_float(val.get("goldstein_scale", val.get("golstein_scale", 0.0))),
-                    "base_code": val.get("base_event_code", val.get("event_base_code", "UNKNOWN")),
+                    "base_code": base_code,
                     "matches_count": val.get("matches_count", 0),
                     "lang_dict": val.get("lang_dict", {}),
                     "stats": row_stats,
                 }
-                events.append(event_obj)
-            except Exception as e:
-                print(f"Skipping key {key}: {e}")
+                events_list.append(event_obj)
+            except Exception:
+                continue
+    except Exception as e:
+        print(f"Batch processing error: {e}")
 
+
+
+@app.route('/api/details')
+def get_details():
+    view = request.args.get('view', 'all_events')
+    key = request.args.get('key', '')
+    
+    events = fetch_events_batch(limit=MAX_EVENTS_LIMIT)
+    
+    filtered_events = []
+    if view == 'by_lang':
+        filtered_events = [ev for ev in events if ev["lang_dict"] and key in ev["lang_dict"]]
+    elif view == 'by_base_code':
+        filtered_events = [ev for ev in events if ev["base_code"] == key and ev["matches_count"] > 0]
+    
+    return jsonify(filtered_events)
+
+@app.route('/')
+def index():
+    try:
+        # Use Cached/Batched fetch
+        events = fetch_events_batch(limit=MAX_EVENTS_LIMIT)
+        
         # 2. Calculate Top Level Stats
         stats = {
             "gdelt_events_count": len(events),
@@ -471,7 +540,6 @@ def index():
             stats["avg_goldstein"] = 0.0
 
         # 3. View Handling
-        from flask import request
         view = request.args.get('view', 'all_events')
         
         df_for_table = pd.DataFrame()
@@ -532,6 +600,9 @@ def index():
 
         if view == 'all_events' or view == 'matches_only':
             table_rows = []
+            # Pagination for display: only show first 100 of the sample to avoid huge HTML
+            display_limit = 100
+            count = 0
             for e in events:
                 if view == 'matches_only' and e["matches_count"] == 0:
                     continue
@@ -545,14 +616,15 @@ def index():
                 # Add all stats
                 row.update(e["stats"])
                 table_rows.append(row)
+                
+                count += 1
+                if count >= display_limit:
+                    break
             
             df_for_table = pd.DataFrame(table_rows)
             if not df_for_table.empty:
                 df_for_table.set_index("Event ID", inplace=True)
 
-            # No chart data for raw views usually, unless we want to chart simple stats? 
-            # User requirement: "chart ... when grouping by lang ... same feature for base event code"
-            # So raw views = no chart data usually.
         
         elif view == 'by_lang':
             # Flatten for languages
@@ -591,6 +663,11 @@ def index():
         if not df_for_table.empty:
             # Add classes for styling
             table_html = df_for_table.to_html(classes='table table-striped table-hover', border=0, float_format=lambda x: '%.2f' % x)
+            # Add warning about sampling
+            if MAX_EVENTS_LIMIT:
+                 table_html = f'<div class="alert alert-info py-1">Displaying sample (max {MAX_EVENTS_LIMIT} analyzed, top 100 shown in table)</div>' + table_html
+            else:
+                 table_html = f'<div class="alert alert-info py-1">Displaying all {len(events)} analyzed events (top 100 shown in table)</div>' + table_html
         else:
             table_html = None
 
@@ -600,7 +677,7 @@ def index():
             table_html=table_html,
             current_view=view,
             chart_data=json.dumps(chart_data), # Pass as JSON string
-            all_events_json=json.dumps(events)
+            # all_events_json is removed for performance
         )
 
     except Exception as e:
