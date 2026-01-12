@@ -484,7 +484,13 @@ HTML_TEMPLATE = """
                  const ths = document.querySelectorAll('.content-container th');
                  ths.forEach(th => {
                      th.style.cursor = 'pointer';
-                     th.title = "Click to visualize";
+                     const columnName = th.innerText.trim();
+                     // Combine "Click to visualize" with column description if available
+                     if (columnDescriptions[columnName]) {
+                         th.title = `Click to visualize | ${columnDescriptions[columnName]}`;
+                     } else {
+                         th.title = "Click to visualize";
+                     }
                      th.addEventListener('click', () => {
                          const metric = th.innerText.trim();
                          if (chartData.length > 0 && (chartData[0].hasOwnProperty(metric))) {
