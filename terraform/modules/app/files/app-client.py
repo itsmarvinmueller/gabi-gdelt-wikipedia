@@ -168,7 +168,7 @@ HTML_TEMPLATE = """
 
         <!-- Main Content Area -->
         <div class="content-container">
-            <div class="controls-row justify-content-between d-flex">
+            <div class="controls-row justify-content-between d-flex align-items-center">
                 <form method="get" action="/" class="d-flex align-items-center" style="max-width: 300px;">
                     <select name="view" class="form-select" onchange="this.form.submit()">
                         <option value="all_events" {% if current_view == 'all_events' %}selected{% endif %}>All events</option>
@@ -177,7 +177,12 @@ HTML_TEMPLATE = """
                         <option value="by_base_code" {% if current_view == 'by_base_code' %}selected{% endif %}>Matches aggregated via base event code</option>
                     </select>
                 </form>
-                <div class="d-flex align-items-center">
+                <div class="d-flex align-items-center gap-3">
+                    <div id="pagination-container">
+                        {% if pagination_html %}
+                            {{ pagination_html | safe }}
+                        {% endif %}
+                    </div>
                     <button class="btn btn-outline-secondary btn-sm" onclick="window.location.href='/?force_refresh=1'">
                         &#x21bb; Force Refresh
                     </button>
@@ -329,6 +334,10 @@ HTML_TEMPLATE = """
                       // Update HTML
                       if (data.table_html) {
                           container.innerHTML = data.table_html;
+                      }
+                      if (data.pagination_html !== undefined) {
+                          const pagContainer = document.getElementById('pagination-container');
+                          if(pagContainer) pagContainer.innerHTML = data.pagination_html;
                       }
                       
                       // Update Stats (Optional, if we want live stats update on pagination, but usually pagination just slices existing data)
