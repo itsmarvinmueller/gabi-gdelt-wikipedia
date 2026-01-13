@@ -774,13 +774,13 @@ def index():
             for col in STATS_COLS:
                 if col == 'mention_count':
                     agg_dict[col] = ['sum', 'min', 'max', 'mean']
-                elif col.endswith('_count'):
+                elif col.endswith('_count') or col.startswith('sum'):
                     agg_dict[col] = 'sum'
                 elif col.startswith('min'):
                     agg_dict[col] = 'min'
                 elif col.startswith('max'):
                     agg_dict[col] = 'max'
-                elif col.startswith('avg'):
+                elif col.startswith('avg') or col.startswith('proportion') or col.endswith('proportion'):
                     agg_dict[col + '_weighted'] = 'sum'
             
             df_grouped = df_in.groupby(group_col).agg(agg_dict)
