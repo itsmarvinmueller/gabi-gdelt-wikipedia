@@ -86,7 +86,7 @@ stats_df = mentions_df \
         
         # InRawText Statistiken
         count("data.InRawText").alias("sum_in_raw_text"),
-        avg("data.InRawText").alias("proportion_in_raw_text")
+        avg("data.InRawText").alias("proportion_in_raw_text"),
 
         
         # Confidence Statistiken

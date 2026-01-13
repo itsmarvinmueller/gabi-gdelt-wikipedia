@@ -57,10 +57,10 @@ module "spark-jobs" {
   gdelt_exports_topic = module.source-gdelt.export_topic_name
   wikimedia_schema_artifact_id = module.schema-registry.wikimedia_schema_artifact_id
   qdrant_url = module.vectordb.qdrant_url
-  redis_host = module.im-memory-db.redis_host
-  redis_port = module.im-memory-db.redis_port
-  redis_db = module.im-memory-db.redis_db
-  depends_on = [module.spark, module.kafka, module.source-wikimedia, module.source-gdelt, module.schema-registry, module.vectordb, module.im-memory-db]
+  redis_host = module.in-memory-db.redis_host
+  redis_port = module.in-memory-db.redis_port
+  redis_db = module.in-memory-db.redis_db
+  depends_on = [module.spark, module.kafka, module.source-wikimedia, module.source-gdelt, module.schema-registry, module.vectordb, module.in-memory-db]
 }
 
 module "monitoring-stack" {
@@ -82,18 +82,18 @@ module "vectordb" {
   source = "./modules/vectordb-qdrant"
 } 
 
-module "im-memory-db" {
+module "in-memory-db" {
   source = "./modules/inmemdb-redis"
 }
 
 module "app" {
   source = "./modules/app"
-  redis_host = module.im-memory-db.redis_host
-  redis_port = module.im-memory-db.redis_port
-  redis_db = module.im-memory-db.redis_db
+  redis_host = module.in-memory-db.redis_host
+  redis_port = module.in-memory-db.redis_port
+  redis_db = module.in-memory-db.redis_db
   registry_base_url = var.registry_base_url
   registry_username = var.registry_username
   registry_token = var.registry_token
   python_image = var.python_image
-  depends_on = [module.spark-jobs, module.im-memory-db]
+  depends_on = [module.spark-jobs, module.in-memory-db]
 }

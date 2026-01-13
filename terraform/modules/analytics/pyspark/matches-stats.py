@@ -92,9 +92,9 @@ stats_df = matches_df \
         spark_max(col(f"data.{WIKI_NAME}.timestamp") - unix_timestamp(to_timestamp(col(f"data.{GDELT_NAME}.DATEADDED").cast("string"), "yyyyMMddHHmmss"))).alias("max_time_to_edit"),
 
         count(f"data.{WIKI_NAME}.bot").alias("bot_count"),
-        avg(f"data.{WIKI_NAME}.bot").alias("bot_proportion"),
+        avg(col(f"data.{WIKI_NAME}.bot").cast("int")).alias("bot_proportion"),
         count(f"data.{WIKI_NAME}.minor").alias("minor_count"),
-        avg(f"data.{WIKI_NAME}.minor").alias("minor_proportion"),
+        avg(col(f"data.{WIKI_NAME}.minor").cast("int")).alias("minor_proportion"),
 
         avg(col(f"data.{WIKI_NAME}.length.new") - col(f"data.{WIKI_NAME}.length.old")).alias("avg_length_diff"),
         spark_min(col(f"data.{WIKI_NAME}.length.new") - col(f"data.{WIKI_NAME}.length.old")).alias("min_length_diff"),
