@@ -305,7 +305,9 @@ HTML_TEMPLATE = """
             "min_time_to_edit": "Minimum time from event to Wikipedia edit (in seconds)",
             "max_time_to_edit": "Maximum time from event to Wikipedia edit (in seconds)",
             "bot_count": "Number of edits made by bots",
+            "bot_proportion": "Proportion of edits made by bots",
             "minor_count": "Number of minor edits",
+            "minor_proportion": "Proportion of minor edits",
             "avg_length_diff": "Average change in article length (in characters)",
             "min_length_diff": "Minimum change in article length (in characters)",
             "max_length_diff": "Maximum change in article length (in characters)",
@@ -582,13 +584,13 @@ STATS_COLS = [
     "avg_doc_tone", "min_doc_tone", "max_doc_tone",
     "matches_count",
     "avg_time_to_edit", "min_time_to_edit", "max_time_to_edit",
-    "bot_count", "minor_count",
+    "bot_count", "bot_proportion", "minor_count", "minor_proportion",
     "avg_length_diff", "min_length_diff", "max_length_diff",
     "avg_hit_score", "min_hit_score", "max_hit_score"
 ]
 
 FILL_ZERO_COLS = [
-    "bot_count", "minor_count",
+    "bot_count", "bot_proportion", "minor_count", "minor_proportion",
     "avg_length_diff", "min_length_diff", "max_length_diff"
 ]
 
