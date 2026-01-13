@@ -85,9 +85,9 @@ stats_df = mentions_df \
         spark_max("data.SentenceID").alias("max_sentence_id"),
         
         # InRawText Statistiken
-        avg("data.InRawText").alias("avg_in_raw_text"),
-        spark_min("data.InRawText").alias("min_in_raw_text"),
-        spark_max("data.InRawText").alias("max_in_raw_text"),
+        count("data.InRawText").alias("sum_in_raw_text"),
+        avg("data.InRawText").alias("proportion_in_raw_text")
+
         
         # Confidence Statistiken
         avg("data.Confidence").alias("avg_confidence"),
@@ -114,9 +114,8 @@ stats_df = mentions_df \
             "avg_sentence_id",
             "min_sentence_id",
             "max_sentence_id",
-            "avg_in_raw_text",
-            "min_in_raw_text",
-            "max_in_raw_text",
+            "sum_in_raw_text",
+            "proportion_in_raw_text",
             "avg_confidence",
             "min_confidence",
             "max_confidence",
