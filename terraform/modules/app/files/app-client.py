@@ -289,8 +289,8 @@ HTML_TEMPLATE = """
             "avg_sentence_id": "Average sentence position in the article where the event was mentioned",
             "min_sentence_id": "Earliest sentence position in the article where the event was mentioned",
             "max_sentence_id": "Latest sentence position in the article where the event was mentioned",
-            "sum_in_raw_text": "Number of mentions, where the event was directly found in the raw text, w/o rewriting the article",
-            "proportion_in_raw_text": "Proportion of mentions, where the event was directly found in the raw text w/o rewriting the article",
+            "in_raw_text_count": "Number of mentions, where the event was directly found in the raw text, w/o rewriting the article",
+            "avg_in_raw_text": "Proportion of mentions, where the event was directly found in the raw text w/o rewriting the article",
             "avg_confidence": "Average confidence score of the event detection",
             "min_confidence": "Minimum confidence score of the event detection",
             "max_confidence": "Maximum confidence score of the event detection",
@@ -305,9 +305,9 @@ HTML_TEMPLATE = """
             "min_time_to_edit": "Minimum time from event to Wikipedia edit (in seconds)",
             "max_time_to_edit": "Maximum time from event to Wikipedia edit (in seconds)",
             "bot_count": "Number of edits made by bots",
-            "bot_proportion": "Proportion of edits made by bots",
+            "avg_bot": "Proportion of edits made by bots",
             "minor_count": "Number of minor edits",
-            "minor_proportion": "Proportion of minor edits",
+            "avg_minor": "Proportion of minor edits",
             "avg_length_diff": "Average change in article length (in characters)",
             "min_length_diff": "Minimum change in article length (in characters)",
             "max_length_diff": "Maximum change in article length (in characters)",
@@ -578,19 +578,19 @@ STATS_COLS = [
     "mention_count",
     "avg_time_diff", "max_time_diff",
     "avg_sentence_id", "min_sentence_id", "max_sentence_id",
-    "sum_in_raw_text", "proportion_in_raw_text",
+    "in_raw_text_count", "avg_in_raw_text",
     "avg_confidence", "min_confidence", "max_confidence",
     "avg_doc_len", "min_doc_len", "max_doc_len",
     "avg_doc_tone", "min_doc_tone", "max_doc_tone",
     "matches_count",
     "avg_time_to_edit", "min_time_to_edit", "max_time_to_edit",
-    "bot_count", "bot_proportion", "minor_count", "minor_proportion",
+    "bot_count", "avg_bot", "minor_count", "avg_minor",
     "avg_length_diff", "min_length_diff", "max_length_diff",
     "avg_hit_score", "min_hit_score", "max_hit_score"
 ]
 
 FILL_ZERO_COLS = [
-    "bot_count", "bot_proportion", "minor_count", "minor_proportion",
+    "bot_count", "avg_bot", "minor_count", "avg_minor",
     "avg_length_diff", "min_length_diff", "max_length_diff"
 ]
 
@@ -776,11 +776,11 @@ def index():
                     agg_dict[col] = ['sum', 'min', 'max', 'mean']
                 elif col.endswith('_count') or col.startswith('sum'):
                     agg_dict[col] = 'sum'
-                elif col.startswith('min'):
+                elif col.startswith('min_'):
                     agg_dict[col] = 'min'
                 elif col.startswith('max'):
                     agg_dict[col] = 'max'
-                elif col.startswith('avg') or col.startswith('proportion') or col.endswith('proportion'):
+                elif col.startswith('avg'):
                     agg_dict[col + '_weighted'] = 'sum'
             
             df_grouped = df_in.groupby(group_col).agg(agg_dict)
