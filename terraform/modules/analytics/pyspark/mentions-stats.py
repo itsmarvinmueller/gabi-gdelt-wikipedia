@@ -3,7 +3,7 @@ import sys
 import json
 import urllib.request
 from pyspark.sql import SparkSession
-from pyspark.sql.functions import col, from_json, to_json, struct, count, avg, max as spark_max, min as spark_min, udf, to_timestamp, unix_timestamp
+from pyspark.sql.functions import col, from_json, to_json, struct, count, avg, max as spark_max, min as spark_min, udf, to_timestamp, unix_timestamp, sum as spark_sum
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType, BinaryType
 from pyspark.sql.avro.functions import from_avro, to_avro
 
@@ -85,9 +85,8 @@ stats_df = mentions_df \
         spark_max("data.SentenceID").alias("max_sentence_id"),
         
         # InRawText Statistiken
-        count("data.InRawText").alias("sum_in_raw_text"),
+        spark_sum("data.InRawText").alias("in_raw_text_count"),
         avg("data.InRawText").alias("avg_in_raw_text"),
-
         
         # Confidence Statistiken
         avg("data.Confidence").alias("avg_confidence"),

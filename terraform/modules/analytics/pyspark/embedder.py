@@ -540,7 +540,7 @@ df_wiki = df_raw.filter(col("topic") == TOPIC_WIKI) \
         concat(col("data.title"), lit(". "), col("data.comment")).alias("text"),
         to_json(struct(
             col("data.meta.uri").alias("url"), col("data.id"), col("data.timestamp"), 
-            col("data.server_name"), col("data.bot"), col("data.minor")
+            col("data.server_name"), col("data.bot"), col("data.minor"), col("data.length")
         )).alias("meta_json")
     )
 

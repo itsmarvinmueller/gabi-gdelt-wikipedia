@@ -4,7 +4,7 @@ import json
 import urllib.request
 from collections import Counter
 from pyspark.sql import SparkSession
-from pyspark.sql.functions import col, from_json, to_json, struct, count, avg, max as spark_max, min as spark_min, udf, to_timestamp, unix_timestamp, collect_list, split
+from pyspark.sql.functions import col, from_json, to_json, struct, count, avg, max as spark_max, min as spark_min, udf, to_timestamp, unix_timestamp, collect_list, split, sum as spark_sum
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType, BinaryType, MapType
 from pyspark.sql.avro.functions import from_avro, to_avro
 
@@ -91,9 +91,9 @@ stats_df = matches_df \
         spark_min(col(f"data.{WIKI_NAME}.timestamp") - unix_timestamp(to_timestamp(col(f"data.{GDELT_NAME}.DATEADDED").cast("string"), "yyyyMMddHHmmss"))).alias("min_time_to_edit"),
         spark_max(col(f"data.{WIKI_NAME}.timestamp") - unix_timestamp(to_timestamp(col(f"data.{GDELT_NAME}.DATEADDED").cast("string"), "yyyyMMddHHmmss"))).alias("max_time_to_edit"),
 
-        count(f"data.{WIKI_NAME}.bot").alias("bot_count"),
+        spark_sum(col(f"data.{WIKI_NAME}.bot").cast("int")).alias("bot_count"),
         avg(col(f"data.{WIKI_NAME}.bot").cast("int")).alias("avg_bot"),
-        count(f"data.{WIKI_NAME}.minor").alias("minor_count"),
+        spark_sum(col(f"data.{WIKI_NAME}.minor").cast("int")).alias("minor_count"),
         avg(col(f"data.{WIKI_NAME}.minor").cast("int")).alias("avg_minor"),
 
         avg(col(f"data.{WIKI_NAME}.length.new") - col(f"data.{WIKI_NAME}.length.old")).alias("avg_length_diff"),
