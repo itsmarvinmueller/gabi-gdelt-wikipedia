@@ -43,6 +43,16 @@ Create a new file (`terraform.tfvars`) in the top level terraform folder and cre
 - `registry_username`: The username for the deploy token in the git repository (Repository Settings > Repository > Deploy Token) with at least `read_registry` permissions.
 - `registry_token`: The value of the token that is generated in the creation of the token.
 - `sse_connect_image`: URL for the sse-connect image stored in the GitLab registry.
+- `spark_image`: URL for the spark image stored in the GitLab registry.
+- `python_image`: URL for the python image stored in the GitLab registry.
+
+## Limitations
+- The current version of the system is only tested and verified to run on a local minikube cluster with the hyperv driver on Windows. Other environments might need additional configuration.
+- The SSE Kafka Connector used in this project is not actively maintained. For production use cases it is recommended to use a different connector or implement a custom one.
+- There is a race condition for the `wikimedia-etl-job` SparkApplication. If the schema that is created by the SSE Kafka Connector is not yet available in Apicurio when the Spark job starts, the job will fail. For future versions it would be better to eather explicitly add the schema to the schema registry in Terraform or implement other applicable workarounds.
+- The spark jobs are currently using the schema registry via HTTP requests, which might not be optimal for production environments. In future versions you should use [ABRiS](https://github.com/AbsaOSS/ABRiS) or a similar library to integrate the schema registry with Spark that automatically handles schema retrieval and serialization/deserialization.
+- The monitoring dashboards for Grafana are currently not working as intended. This needs to be fixed in future versions.
+- The UI interface is a basic setup and should be further improved for better usability and user experience.
 
 ## AI Declaration
 This project uses Google Gemini 3 and/or other ai models for code generation and documentation assistance.
