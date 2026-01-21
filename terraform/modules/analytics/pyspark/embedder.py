@@ -3,13 +3,18 @@ import json
 import sys
 import time
 import uuid
+import gc
 import urllib.request
 from typing import Iterator
 import pandas as pd
 
 from pyspark.sql import SparkSession
-from pyspark.sql.functions import col, pandas_udf, udf, lit, struct, to_json, concat, when, coalesce
-from pyspark.sql.types import StringType, BinaryType, ArrayType, FloatType, MapType
+from pyspark.sql.functions import col, pandas_udf, udf, lit, struct, to_json, concat
+from pyspark.sql.types import StringType, BinaryType, ArrayType, FloatType
+from pyspark.sql.avro.functions import from_avro
+
+from qdrant_client import QdrantClient
+from qdrant_client.models import VectorParams, Distance
 
 KAFKA_BROKER = os.getenv("KAFKA_BOOTSTRAP")
 REGISTRY_URL = os.getenv("SCHEMA_REGISTRY_COMPAT")
@@ -341,39 +346,44 @@ CAMEO_EVENTS = {
     "2042": "Detonate nuclear weapons",
 }
 
-# --- SPARK SESSION ---
-spark = SparkSession.builder \
-    .appName("Embedder") \
-    .config("spark.sql.execution.arrow.pyspark.enabled", "true") \
-    .getOrCreate()
-spark.sparkContext.setLogLevel("WARN")
+_model_global = None
 
-print(f"Starting Spark Structured Streaming for embedder...")
-print(f"Reading from: {TOPIC_WIKI} and {TOPIC_GDELT}")
-print(f"Writing to: {TOPIC_MATCHES}")
+# --- HELPERS ---
+def get_model():
+    """Loads and caches the SentenceTransformer model globally."""
+    global _model_global
+    if _model_global is None:
+        from sentence_transformers import SentenceTransformer
+        print("Loading Model into Global Cache...")
+        _model_global = SentenceTransformer('all-MiniLM-L6-v2')
+    return _model_global
 
 def get_schema_json(artifact_id):
+    """Fetches the Avro schema JSON from the Schema Registry"""
     url = f"{REGISTRY_URL}/apis/registry/v2/groups/default/artifacts/{artifact_id}"
-    print(f"⏳ Load schema '{artifact_id}' from {url}...")
+    print(f"Load schema '{artifact_id}' from {url}...")
     try:
         with urllib.request.urlopen(url) as response:
             if response.status != 200:
                 raise Exception(f"HTTP {response.status}")
             return response.read().decode('utf-8')
     except Exception as e:
-        print(f"❌ Error at loading {artifact_id}: {e}")
+        print(f"Error at loading {artifact_id}: {e}")
         sys.exit(1)
 
-# --- UDF TO STRIP CONFLUENT WIRE FORMAT HEADER ---
 def _strip_confluent_header(b):
+    """Strip the 5-byte Confluent wire format header from a Kafka message value."""
     if b is None or len(b) < 5: return None
     return b[5:]
-strip_udf = udf(_strip_confluent_header, BinaryType())
 
-# --- GDELT TEXT GENERATOR UDF ---
-# Da die Logik komplex ist (Dictionary Lookup), nutzen wir eine UDF
+def write_batch(batch_df, epoch_id):
+    print(f"⚡ Processing Batch {epoch_id}...")
+    batch_df.rdd.foreachPartition(process_partition)
+
+# --- UDFS ---
 @udf(StringType())
 def generate_gdelt_text(actor1, actor2, event_code, geo_action, geo_actor1, geo_actor2):
+    """Generates a text description from GDELT event fields."""
     action = CAMEO_EVENTS.get(event_code, "acts on")
     a1 = actor1 if actor1 else "Someone"
     a2 = actor2 if actor2 else "someone"
@@ -384,67 +394,40 @@ def generate_gdelt_text(actor1, actor2, event_code, geo_action, geo_actor1, geo_
     if geo_actor2: text += f" {a2} was located in {geo_actor2}."
     return text
 
-# --- EMBEDDING PANDAS UDF (Der Performance-Boost) ---
 @pandas_udf(ArrayType(FloatType()))
 def compute_embeddings(texts: Iterator[pd.Series]) -> Iterator[pd.Series]:
-    from sentence_transformers import SentenceTransformer
-    # Modell wird nur 1x pro Partition geladen!
-    print("⏳ Loading Model on Executor...")
-    model = SentenceTransformer('all-MiniLM-L6-v2')
-    
+    """Computes embeddings for a Pandas Series of texts using SentenceTransformer."""
+    model = get_model()
     for series in texts:
-        # Batch encoding via Arrow
-        embeddings = model.encode(series.tolist(), batch_size=64, show_progress_bar=False)
+        embeddings = model.encode(series.tolist(), batch_size=128, show_progress_bar=False)
         yield pd.Series(embeddings.tolist())
 
-# --- WORKER LOGIC (Qdrant & Kafka Producer) ---
-def process_partition(iterator):
-    """
-    Diese Funktion läuft auf den Workern.
-    Sie bekommt einen Batch an Zeilen (mit berechneten Vektoren).
-    """
-    from qdrant_client import QdrantClient
-    from qdrant_client.models import PointStruct, Filter, FieldCondition, MatchValue, QueryRequest, Distance, VectorParams
-    from confluent_kafka import Producer
-    from confluent_kafka.schema_registry import SchemaRegistryClient
-    from confluent_kafka.schema_registry.avro import AvroSerializer
+# --- SPARK SESSION ---
+spark = SparkSession.builder \
+    .appName("Embedder") \
+    .config("spark.sql.execution.arrow.pyspark.enabled", "true") \
+    .config("spark.sql.execution.arrow.maxRecordsPerBatch", "500") \
+    .config("spark.python.worker.reuse", "false") \
+    .getOrCreate()
+spark.sparkContext.setLogLevel("WARN")
+
+print(f"Starting Spark Structured Streaming for embedder...")
+print(f"Reading from: {TOPIC_WIKI} and {TOPIC_GDELT}")
+print(f"Writing to: {TOPIC_MATCHES}")
+
+# --- PROCESSING LOGIC ---
+def process_rows(rows, qdrant_client, producer, serializer):
+    from qdrant_client.models import PointStruct, QueryRequest, Filter, FieldCondition, MatchValue
     from confluent_kafka.serialization import SerializationContext, MessageField
     
-    # 1. Init Connections (1x pro Partition)
-    qdrant = QdrantClient(url=QDRANT_URL)
-    
-    try:
-        qdrant.get_collection(COLLECTION_NAME)
-        print(f"✅ Collection '{COLLECTION_NAME}' found.")
-    except:
-        print(f"🔨 Creating Collection '{COLLECTION_NAME}'...")
-        qdrant.create_collection(
-            collection_name=COLLECTION_NAME,
-            vectors_config=VectorParams(size=384, distance=Distance.COSINE),
-        )
-
-    # Kafka Setup
-    sr_client = SchemaRegistryClient({'url': REGISTRY_URL + "/apis/ccompat/v6"})
-    match_schema_str = sr_client.get_latest_version(f"{TOPIC_MATCHES}-value").schema.schema_str
-    serializer = AvroSerializer(sr_client, match_schema_str)
-    
-    producer = Producer({
-        'bootstrap.servers': KAFKA_BROKER,
-        'compression.type': 'lz4',
-        'linger.ms': 20
-    })
-
-    rows = list(iterator)
     if not rows: return
 
-    # 2. Batch Search Request vorbereiten
     search_requests = []
     vectors = []
     
     for row in rows:
         vec = row.vector
         vectors.append(vec)
-        # Cross-Search: Wenn Wiki -> suche GDELT, und umgekehrt
         target_source = "gdelt" if row.source == "wiki" else "wiki"
         
         search_requests.append(QueryRequest(
@@ -454,85 +437,108 @@ def process_partition(iterator):
             filter=Filter(must=[FieldCondition(key="source", match=MatchValue(value=target_source))])
         ))
 
-    # 3. Qdrant Search (Batch)
     if search_requests:
-        results = qdrant.query_batch_points(collection_name="wiki-exports", requests=search_requests)
-        
-        # 4. Process Matches & Upsert
+        try:
+            results = qdrant_client.query_batch_points(collection_name=COLLECTION_NAME, requests=search_requests)
+        except Exception as e:
+            print(f"Qdrant Error: {e}")
+            return
+
         points_to_upsert = []
         
         for i, res in enumerate(results):
             row = rows[i]
             hits = res.points
             
-            # --- MATCH FOUND ---
             if hits:
                 for hit in hits:
-                    # Match Objekt bauen
                     match_event = {
                         "score": hit.score,
                         "timestamp": str(time.time()),
-                        row.source: { # dynamischer Key "wiki" oder "gdelt"
-                            "text": row.text,
-                            "source": row.source,
-                            **json.loads(row.meta_json) # JSON string zurück zu Dict
+                        "wiki": None, "gdelt": None,
+                        row.source: {
+                            "text": row.text, "source": row.source, **json.loads(row.meta_json)
                         },
                         hit.payload.get("source"): {
-                            "text": hit.payload.get("text"),
-                            "source": hit.payload.get("source"),
-                            **hit.payload
+                            "text": hit.payload.get("text"), "source": hit.payload.get("source"), **hit.payload
                         }
                     }
+                    if row.source == "wiki": 
+                        match_event["wiki"] = match_event.pop("wiki", None) or match_event[row.source]
                     
-                    # Fix für Avro Union Types (null handling)
-                    if "wiki" not in match_event: match_event["wiki"] = None
-                    if "gdelt" not in match_event: match_event["gdelt"] = None
-
-                    # Send to Kafka
                     producer.produce(
                         topic=TOPIC_MATCHES,
                         value=serializer(match_event, SerializationContext(TOPIC_MATCHES, MessageField.VALUE))
                     )
 
-            # --- PREPARE UPSERT ---
             points_to_upsert.append(PointStruct(
                 id=str(uuid.uuid4()),
                 vector=vectors[i],
-                payload={
-                    "text": row.text,
-                    "source": row.source,
-                    **json.loads(row.meta_json)
-                }
+                payload={"text": row.text, "source": row.source, **json.loads(row.meta_json)}
             ))
 
-        # 5. Bulk Upsert
         if points_to_upsert:
-            qdrant.upsert(collection_name="wiki-exports", points=points_to_upsert)
-            
+            qdrant_client.upsert(collection_name=COLLECTION_NAME, points=points_to_upsert, wait=False)
+
+def process_partition(iterator):
+    from qdrant_client import QdrantClient
+    from confluent_kafka import Producer
+    from confluent_kafka.schema_registry import SchemaRegistryClient
+    from confluent_kafka.schema_registry.avro import AvroSerializer
+    
+    qdrant = QdrantClient(url=QDRANT_URL, prefer_grpc=True)
+    sr_client = SchemaRegistryClient({'url': REGISTRY_URL + "/apis/ccompat/v6"})
+    match_schema_str = sr_client.get_latest_version(f"{TOPIC_MATCHES}-value").schema.schema_str
+    serializer = AvroSerializer(sr_client, match_schema_str)
+    
+    producer = Producer({
+        'bootstrap.servers': KAFKA_BROKER,
+        'compression.type': 'lz4',
+        'linger.ms': 20,
+        'batch.size': 32768
+    })
+
+    try:
+        rows = list(iterator)
+        process_rows(rows, qdrant, producer, serializer)
+        producer.poll(0)
         producer.flush()
 
-# --- MAIN PIPELINE ---
+    except Exception as e:
+        print(f"Critical Error in Partition: {e}")
+        raise e
+        
+    finally:
+        print("Closing Clients...")
+        qdrant.close()
+        producer.close()
+        gc.collect()
 
-# 1. Schemas laden
+# --- MAIN PIPELINE ---
+print("Initializing Qdrant Collection on Driver...")
+client = QdrantClient(url=QDRANT_URL)
+if not client.collection_exists(COLLECTION_NAME):
+    client.create_collection(
+        collection_name=COLLECTION_NAME,
+        vectors_config=VectorParams(size=384, distance=Distance.COSINE),
+    )
+print("Qdrant Collection ready.")
+
+print("Loading Schemas...")
 schema_wiki = get_schema_json(TOPIC_WIKI + "-value")
 schema_gdelt = get_schema_json(TOPIC_GDELT + "-value")
+strip_udf = udf(_strip_confluent_header, BinaryType())
+print("Schemas loaded.")
 
-from pyspark.sql.avro.functions import from_avro
-
-# 2. Read Stream
+print("Starting Streaming Pipeline...")
 df_raw = spark.readStream \
     .format("kafka") \
     .option("kafka.bootstrap.servers", KAFKA_BROKER) \
     .option("subscribe", f"{TOPIC_WIKI},{TOPIC_GDELT}") \
     .option("startingOffsets", "earliest") \
-    .option("kafka.group.id", "embedder-group") \
-    .option("enable.auto.commit", "true") \
+    .option("maxOffsetsPerTrigger", 1500) \
     .load()
 
-# 3. Parse & Normalize (Wiki vs GDELT Branching)
-# Wir nutzen strip_udf um den Confluent Header zu entfernen
-
-# Branch Wiki
 df_wiki = df_raw.filter(col("topic") == TOPIC_WIKI) \
     .withColumn("data", from_avro(strip_udf(col("value")), schema_wiki)) \
     .select(
@@ -544,7 +550,6 @@ df_wiki = df_raw.filter(col("topic") == TOPIC_WIKI) \
         )).alias("meta_json")
     )
 
-# Branch GDELT
 df_gdelt = df_raw.filter(col("topic") == TOPIC_GDELT) \
     .withColumn("data", from_avro(strip_udf(col("value")), schema_gdelt)) \
     .withColumn("text", generate_gdelt_text(
@@ -560,27 +565,13 @@ df_gdelt = df_raw.filter(col("topic") == TOPIC_GDELT) \
         )).alias("meta_json")
     )
 
-# Union & Filter Short Texts
 df_unified = df_wiki.union(df_gdelt).filter("length(text) > 5")
-
-# 4. Calculate Embeddings (Distributed)
 df_vectors = df_unified.withColumn("vector", compute_embeddings("text"))
-
-# 5. Write Stream (via foreachBatch -> foreachPartition)
-def write_batch(batch_df, epoch_id):
-    # WICHTIG: Cache, da wir Action auslösen
-    batch_df.persist()
-    if batch_df.count() > 0:
-        print(f"⚡ Processing Batch {epoch_id}...")
-        # Hier verteilen wir die Arbeit auf die Worker!
-        # Jeder Worker nimmt seinen Teil des Dataframes und sendet an Qdrant/Kafka
-        batch_df.rdd.foreachPartition(process_partition)
-    batch_df.unpersist()
 
 query = df_vectors.writeStream \
     .foreachBatch(write_batch) \
     .option("checkpointLocation", "/tmp/spark-checkpoints/embedder") \
-    .trigger(processingTime="5 seconds") \
+    .trigger(processingTime="0 seconds") \
     .start()
 
 query.awaitTermination()
