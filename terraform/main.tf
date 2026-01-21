@@ -95,5 +95,5 @@ module "app" {
   registry_username = var.registry_username
   registry_token = var.registry_token
   python_image = var.python_image
-  depends_on = [module.spark-jobs, module.in-memory-db]
+  depends_on = [module.in-memory-db]
 }

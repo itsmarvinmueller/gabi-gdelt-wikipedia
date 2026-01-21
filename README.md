@@ -1,4 +1,4 @@
-# gabi-gdelt-wikipedia-local
+# Nealyzer - Real-Time Data Processing System for Wikimedia Changes and GDELT Events
 
 > [!IMPORTANT]
 > This version of the system needs to be run on a kubernetes cluster with admin priviliges. The simplest way is to create a local cluster. F.e you can use [minikube](https://minikube.sigs.k8s.io/docs/start/?arch=%2Fwindows%2Fx86-64%2Fstable%2F.exe+download).
@@ -56,7 +56,3 @@ Create a new file (`terraform.tfvars`) in the top level terraform folder and cre
 
 ## AI Declaration
 This project uses Google Gemini 3 and/or other ai models for code generation and documentation assistance.
-
-## TODO
-- Fix Monitoring Dashboards
-- Clean Up

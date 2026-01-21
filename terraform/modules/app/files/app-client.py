@@ -26,7 +26,7 @@ HTML_TEMPLATE = """
 <!DOCTYPE html>
 <html>
 <head>
-    <title>GABI-GDELT-WIKIPEDIA</title>
+    <title>Nealyzer</title>
     <!-- Use Bootstrap for quick layout matching the wireframe -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -166,7 +166,7 @@ HTML_TEMPLATE = """
 </head>
 <body>
     <div class="container-fluid">
-        <h1 class="header-title">GABI-GDELT-WIKIPEDIA</h1>
+        <h1 class="header-title">Nealyzer</h1>
         
         <!-- Updates Banner - Removed Bootstrap classes to prevent conflict -->
         <div id="update-banner">
