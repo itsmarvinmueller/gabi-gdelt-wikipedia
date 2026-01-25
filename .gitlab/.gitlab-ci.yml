@@ -1,29 +1,101 @@
 variables:
   DOCKER_VERSION: "29.0.2"
+  TERRAFORM_VERSION: "1.10.5"
+  TERRAFORM_DOCS_VERSION: "0.19.0"
 
 stages:
+  - docs
+  - commit
   - build
+
+terraform-dependency-graph:
+  stage: docs
+  image: hashicorp/terraform:${TERRAFORM_VERSION}
+  before_script:
+    - apk add --no-cache graphviz
+  script:
+    - cd terraform
+    - terraform init -backend=false
+    - terraform graph | dot -Tsvg > ../docs/architecture/terraform-dependencies.svg
+  artifacts:
+    paths:
+      - docs/architecture/terraform-dependencies.svg
+    expire_in: 30 days
+  rules:
+    - changes:
+        - terraform/**/*
+        - .gitlab/.gitlab-ci.yml
+
+terraform-docs:
+  stage: docs
+  image: quay.io/terraform-docs/terraform-docs:${TERRAFORM_DOCS_VERSION}
+  script:
+    - |
+      for module in terraform/modules/*/; do
+        if [ -f "${module}main.tf" ]; then
+          echo "Generating documentation for ${module}"
+          terraform-docs markdown table --output-file README.md --output-mode inject "${module}"
+        fi
+      done
+  artifacts:
+    paths:
+      - terraform/modules/*/README.md
+      - terraform/modules/sources/*/README.md
+    expire_in: 30 days
+  rules:
+    - changes:
+        - terraform/modules/**/*
+        - .gitlab/.gitlab-ci.yml
+
+commit-docs:
+  stage: commit
+  image: alpine/git:latest
+  dependencies:
+    - terraform-dependency-graph
+    - terraform-docs
+  before_script:
+    - git config user.name "${GITLAB_USER_NAME}"
+    - git config user.email "${GITLAB_USER_EMAIL}"
+  script:
+    - |
+      # Check if there are any changes to commit
+      git add docs/architecture/terraform-dependencies.svg
+      git add terraform/modules/**/README.md
+      
+      if git diff --cached --quiet; then
+        echo "No documentation changes to commit"
+        exit 0
+      fi
+      
+      git commit -m "ci: update terraform documentation and dependency graph [skip ci]"
+      
+      # Push using CI credentials
+      git push "https://oauth2:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" HEAD:${CI_COMMIT_REF_NAME}
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - terraform/**/*
+        - .gitlab/.gitlab-ci.yml
+  needs:
+    - job: terraform-dependency-graph
+      optional: true
+    - job: terraform-docs
+      optional: true
 
 build-connect-image:
   stage: build
-  
   image: docker:${DOCKER_VERSION}
-  
   services:
     - docker:${DOCKER_VERSION}-dind
-
   tags:
     - dind
     - docker
-
   variables:
     IMAGE_TAG: $CI_REGISTRY_IMAGE/sse-connect:latest
-
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - docker build -t $IMAGE_TAG -f docker/kafka-connect-sse/Dockerfile .
     - docker push $IMAGE_TAG
-
   rules:
     - changes:
         - docker/kafka-connect-sse/**/*
@@ -31,24 +103,18 @@ build-connect-image:
 
 build-spark-image:
   stage: build
-  
   image: docker:${DOCKER_VERSION}
-  
   services:
     - docker:${DOCKER_VERSION}-dind
-
   tags:
     - dind
     - docker
-
   variables:
     IMAGE_TAG: $CI_REGISTRY_IMAGE/spark-with-deps:latest
-
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - docker build -t $IMAGE_TAG docker/spark-with-deps/
     - docker push $IMAGE_TAG
-
   rules:
     - changes:
         - docker/spark-with-deps/**/*
@@ -56,24 +122,18 @@ build-spark-image:
 
 build-python-image:
   stage: build
-  
   image: docker:${DOCKER_VERSION}
-  
   services:
     - docker:${DOCKER_VERSION}-dind
-
   tags:
     - dind
     - docker
-
   variables:
     IMAGE_TAG: $CI_REGISTRY_IMAGE/python-with-deps:latest
-
   script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - docker build -t $IMAGE_TAG docker/python-with-deps/
     - docker push $IMAGE_TAG
-
   rules:
     - changes:
         - docker/python-with-deps/**/*
