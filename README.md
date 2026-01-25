@@ -35,6 +35,7 @@ To access the included user interface from the services we need port forwarding.
 - Apicurio: `kubectl port-forward svc/apicurio-registry-service 8081:8080 -n schema-registry`
 - Spark: `kubectl port-forward pod/wikimedia-etl-job-driver 4040:4040 -n spark`
 - Qdrant: `kubectl port-forward svc/qdrant 6333:6333 -n qdrant`
+
 For the spark user interface it is important that in this case we port forward the driver pods (here f.e. the etl job for the wikimedia data). So the spark job needs to be running in order to view their user interface.
 
 ## Terraform Variables
