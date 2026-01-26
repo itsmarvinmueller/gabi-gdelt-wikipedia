@@ -1,7 +1,7 @@
 # Nealyzer - Real-Time Data Processing System for Wikimedia Changes and GDELT Events
 
 > [!IMPORTANT]
-> This version of the system needs to be run on a kubernetes cluster with admin priviliges. The simplest way is to create a local cluster. F.e you can use [minikube](https://minikube.sigs.k8s.io/docs/start/?arch=%2Fwindows%2Fx86-64%2Fstable%2F.exe+download).
+> This version of the system needs to be run on a Kubernetes cluster with admin priviliges. The simplest way is to create a local cluster. F.e you can use [minikube](https://minikube.sigs.k8s.io/docs/start/?arch=%2Fwindows%2Fx86-64%2Fstable%2F.exe+download).
 
 ## Project Overview
 Nealyzer is a real-time data processing system designed to ingest, process, and analyze data from Wikimedia changes and GDELT events. The system leverages Apache Kafka for data streaming, Apache Spark for data processing, and Qdrant for vector similarity search. The architecture is deployed on a Kubernetes cluster using Terraform for infrastructure management.
@@ -31,14 +31,16 @@ Create a new file (`terraform.tfvars`) in the top level terraform folder and cre
 
 ## User Interfaces
 To access the included user interface from the services we need port forwarding. The following list is a collection of the `kubectl` commands to port forward the intended service:
-- Kafbat: `kubectl port-forward svc/kafbat-ui-kafka-ui 8080:80 -n kafka`
-- Grafana: `kubectl port-forward svc/prometheus-stack-grafana 3000:80 -n monitoring`
-- Prometheus: `kubectl port-forward svc/prometheus-stack-kube-prom-prometheus 9090:9090 -n monitoring`
-- Apicurio: `kubectl port-forward svc/apicurio-registry-service 8081:8080 -n schema-registry`
-- Spark: `kubectl port-forward pod/wikimedia-etl-job-driver 4040:4040 -n spark`
-- Qdrant: `kubectl port-forward svc/qdrant 6333:6333 -n qdrant`
+- **Kafbat**: `kubectl port-forward svc/kafbat-ui-kafka-ui 8080:80 -n kafka`
+- **Grafana**: `kubectl port-forward svc/prometheus-stack-grafana 3000:80 -n monitoring`
+- **Prometheus**: `kubectl port-forward svc/prometheus-stack-kube-prom-prometheus 9090:9090 -n monitoring`
+- **Apicurio**: `kubectl port-forward svc/apicurio-registry-service 8081:8080 -n schema-registry`
+- **Qdrant**: `kubectl port-forward svc/qdrant 6333:6333 -n qdrant`
+- **Spark**: `kubectl port-forward pod/wikimedia-etl-job-driver 4040:4040 -n spark`
 
-For the spark user interface it is important that in this case we port forward the driver pods (here f.e. the etl job for the wikimedia data). So the spark job needs to be running in order to view their user interface.
+For the spark user interface it is important that in this case we port forward the driver pods (here f.e. the etl job for the wikimedia data). So the spark job needs to be running in order to view their user interface. 
+
+To access the main user interface you need to get the current name of the app pod in Kubernetes. To do so enter `kubectl get pods -n app` and copy the app name then use the following command with the copied pod name to port forward the user interface: `kubectl port-forward pod/<POD-NAME> 5000:5000 -n app`. Now you can visit it [here](http://localhost:5000). 
 
 ## Limitations
 - The current version of the system is only tested and verified to run on a local minikube cluster with the hyperv driver on Windows. Other environments might need additional configuration.
