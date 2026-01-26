@@ -31,16 +31,14 @@ terraform-docs:
   image: quay.io/terraform-docs/terraform-docs:${TERRAFORM_DOCS_VERSION}
   script:
     - |
-      for module in terraform/modules/*/; do
-        if [ -f "${module}main.tf" ]; then
-          echo "Generating documentation for ${module}"
-          terraform-docs markdown table --output-file README.md --output-mode inject "${module}"
-        fi
+      find terraform/modules -name "main.tf" | while read maintf; do
+        module_dir=$(dirname "$maintf")
+        echo "Generating documentation for ${module_dir}"
+        terraform-docs markdown table --output-file README.md --output-mode inject "${module_dir}"
       done
   artifacts:
     paths:
-      - terraform/modules/*/README.md
-      - terraform/modules/sources/*/README.md
+      - terraform/modules/**/README.md
     expire_in: 30 days
   rules:
     - changes:
