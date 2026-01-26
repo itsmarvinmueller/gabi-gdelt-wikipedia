@@ -11,12 +11,14 @@ Each Terraform module contains the following files:
 - `outputs.tf`: Specifies the outputs of the module.
 - `versions.tf`: Specifies the required Terraform and provider versions (needed for non HashiCorp providers).
 - `README.md`: Provides documentation specific to the module, including its purpose, inputs, outputs, and usage examples.
+
 Each of those files has a specific purpose and is only included in the module if necessary. For example, if a module does not have any outputs, the `outputs.tf` file is omitted.
 
 Some Terraform modules may also include additional files and folders such as:
 - `files/`: A directory containing scripts or configuration files used by the module.
 - `manifests/`: A directory for Kubernetes manifests if the module deploys Kubernetes resources.
 - `values/`: A directory for Helm chart values files if the module deploys Helm charts.
+
 For some modules, additional folders and files may be created as needed to support the module's functionality (e.g. `dashboards/` in the `monitoring-stack` module).
 
 ### Root Module

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Nealyzer is a **liquid architecture** system designed to process real-time data streams from GDELT events and Wikimedia changes at scale. The liquid architecture paradigm emphasizes fluid, adaptive component composition that can dynamically adjust to varying workloads, data volumes, and computational demands. This approach provides elasticity and resilience across the entire data pipeline.
+Nealyzer based on the **liquid architecture** designed to process real-time data streams from GDELT events and Wikimedia changes at scale. The liquid architecture paradigm emphasizes fluid, adaptive component composition that can dynamically adjust to varying workloads, data volumes, and computational demands. This approach provides elasticity and resilience across the entire data pipeline.
 
 ## Liquid Architecture Principles
 
