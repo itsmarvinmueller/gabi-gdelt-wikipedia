@@ -55,6 +55,7 @@ See [this](https://github.com/kubeflow/spark-operator/issues/1132#issuecomment-2
 
 ## Useful Ressources
 - [Wikimedia Stream Documentation](https://stream.wikimedia.org/?doc#/streams/get_v2_stream_recentchange)
+- [GDELT Homepage](https://www.gdeltproject.org/)
 - [Strimzi Kafka Operator GitHub](https://github.com/strimzi/strimzi-kafka-operator)
 - [Kubeflow Spark Operator GitHub](https://github.com/kubeflow/spark-operator)
 
